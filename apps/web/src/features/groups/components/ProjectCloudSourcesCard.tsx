@@ -166,7 +166,6 @@ export function ProjectCloudSourcesCard({
   return (
     <>
       <WidgetCard
-        icon={PiCloud}
         title="Cloud"
         actions={
           <>

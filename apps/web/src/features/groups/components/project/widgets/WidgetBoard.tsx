@@ -29,7 +29,15 @@ import {
   removeWidget,
   type WidgetColumn,
 } from '@gruenerator/shared/groups';
-import { announce, cn, WidgetPlacementContext } from '@gruenerator/ui';
+import {
+  announce,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  WidgetPlacementContext,
+} from '@gruenerator/ui';
 import { useReducedMotion } from 'motion/react';
 import {
   type CSSProperties,
@@ -42,6 +50,7 @@ import {
 import {
   PiArrowLeftBold,
   PiArrowRightBold,
+  PiDotsThreeBold,
   PiMinusBold,
   PiPlusBold,
   PiSquaresFour,
@@ -74,6 +83,10 @@ const SILENT = {
 const PILL =
   'inline-flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border-none px-4 font-[inherit] text-base font-bold';
 
+// Der Pfeil sitzt innen, zur anderen Spalte hin, das Minus außen.
+const CORNER_BUTTON =
+  'absolute -top-4 grid size-11 cursor-pointer place-items-center rounded-full border-none bg-transparent p-0';
+
 interface WidgetBoardProps {
   layout: ProjectWidgetLayout;
   render: (card: ProjectSidebarCard) => ReactNode;
@@ -88,7 +101,7 @@ interface WidgetBoardProps {
 /**
  * Die Widgets der Projektseite in zwei Spalten und der Modus, in dem man sie
  * umstellt. Ziehen geht mit Maus und Finger; mit der Tastatur verschieben die
- * Pfeiltasten auf dem grünen Knopf. Schmal stehen die Spalten untereinander.
+ * Pfeiltasten auf dem Pfeil-Knopf. Schmal stehen die Spalten untereinander.
  */
 export function WidgetBoard({
   layout,
@@ -116,7 +129,10 @@ export function WidgetBoard({
   const focusNext = useRef<string | null>(null);
   useEffect(() => {
     if (!focusNext.current) return;
-    rootRef.current?.querySelector<HTMLElement>(focusNext.current)?.focus();
+    // Beim Wechsel des Modus bleibt die Seite stehen, wo sie ist.
+    rootRef.current
+      ?.querySelector<HTMLElement>(focusNext.current)
+      ?.focus({ preventScroll: focusNext.current === '[data-mode]' });
     focusNext.current = null;
   });
 
@@ -195,82 +211,6 @@ export function WidgetBoard({
 
   return (
     <div ref={rootRef} className="@container">
-      {onChange && (
-        <div
-          className={cn('flex min-h-11 flex-wrap items-center gap-2', editing ? 'mb-7' : 'mb-2')}
-        >
-          {editing ? (
-            <>
-              <span className="mr-auto text-muted-foreground">
-                Widgets ziehen, um sie zu verschieben.
-              </span>
-              {onReset && (
-                <button
-                  type="button"
-                  onClick={onReset}
-                  className={cn(
-                    PILL,
-                    'bg-transparent text-primary-600 hover:bg-background-alt dark:text-primary-400'
-                  )}
-                >
-                  Standard wiederherstellen
-                </button>
-              )}
-              {onSaveAsDefault && (
-                <button
-                  type="button"
-                  onClick={() => onSaveAsDefault(layout)}
-                  className={cn(
-                    PILL,
-                    'bg-transparent text-primary-600 hover:bg-background-alt dark:text-primary-400'
-                  )}
-                >
-                  Als Standard fürs Projekt speichern
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setAddTo('side')}
-                className={cn(
-                  PILL,
-                  'bg-primary-50 text-primary-700 hover:bg-primary-100 dark:bg-primary-900 dark:text-primary-100'
-                )}
-              >
-                <PiPlusBold aria-hidden className="size-4" />
-                Hinzufügen
-              </button>
-              <button
-                type="button"
-                data-mode
-                onClick={() => {
-                  focusNext.current = '[data-mode]';
-                  setEditing(false);
-                }}
-                className={cn(PILL, 'bg-primary-600 text-white hover:bg-primary-600/90')}
-              >
-                Fertig
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              data-mode
-              data-tour="project-customize"
-              onClick={() => {
-                focusNext.current = '[data-mode]';
-                setEditing(true);
-              }}
-              className={cn(
-                PILL,
-                'ml-auto bg-transparent text-widget font-normal text-muted-foreground hover:bg-background-alt hover:text-foreground'
-              )}
-            >
-              <PiSquaresFour aria-hidden className="size-4" />
-              Widgets anpassen
-            </button>
-          )}
-        </div>
-      )}
       <DndContext
         sensors={sensors}
         collisionDetection={collisionDetection}
@@ -282,7 +222,7 @@ export function WidgetBoard({
       >
         <div
           className={cn(
-            'grid @min-[864px]:grid-cols-[minmax(480px,1fr)_360px]',
+            'mt-5 grid @min-[864px]:grid-cols-[minmax(480px,1fr)_360px]',
             // Im Modus mehr Luft: die Knöpfe ragen über die Karten hinaus.
             editing ? 'gap-8' : 'gap-6'
           )}
@@ -308,10 +248,28 @@ export function WidgetBoard({
                   data-add={column}
                   onClick={() => setAddTo(column)}
                   aria-label={`Widget hinzufügen, ${COLUMN_LABEL[column]}`}
-                  className="flex min-h-16 cursor-pointer items-center justify-center gap-2 rounded-widget border-2 border-dashed border-primary-300 bg-transparent font-[inherit] text-base font-bold text-primary-700 hover:bg-primary-50 dark:border-primary-700 dark:text-primary-300 dark:hover:bg-primary-900/40"
+                  className="flex min-h-16 cursor-pointer items-center justify-center gap-2 rounded-widget border-2 border-dashed border-secondary-300 bg-transparent font-[inherit] text-base font-bold text-secondary-700 hover:bg-secondary-50 dark:border-secondary-700 dark:text-secondary-300 dark:hover:bg-secondary-900/40"
                 >
                   <PiPlusBold aria-hidden className="size-4" />
                   Widget hinzufügen
+                </button>
+              )}
+              {onChange && !editing && column === 'side' && (
+                <button
+                  type="button"
+                  data-mode
+                  data-tour="project-customize"
+                  onClick={() => {
+                    focusNext.current = '[data-mode]';
+                    setEditing(true);
+                  }}
+                  className={cn(
+                    PILL,
+                    'self-center bg-transparent text-widget font-normal text-muted-foreground hover:bg-background-alt hover:text-foreground'
+                  )}
+                >
+                  <PiSquaresFour aria-hidden className="size-4" />
+                  Widgets anpassen
                 </button>
               )}
             </Column>
@@ -331,6 +289,63 @@ export function WidgetBoard({
           )}
         </DragOverlay>
       </DndContext>
+      {editing && (
+        // Klebt am unteren Rand, damit „Fertig“ beim Scrollen erreichbar bleibt.
+        <div
+          role="group"
+          aria-label="Widgets anpassen"
+          className="sticky bottom-6 z-10 mx-auto mt-8 flex w-fit items-center gap-1 rounded-full border border-solid border-grey-200 bg-card py-1.5 pr-1.5 pl-5 shadow-lg dark:border-grey-700"
+        >
+          <span className="mr-2 whitespace-nowrap text-muted-foreground">
+            Zum Verschieben ziehen
+          </span>
+          {(onSaveAsDefault || onReset) && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  data-options
+                  aria-label="Weitere Optionen"
+                  className="grid size-11 cursor-pointer place-items-center rounded-full border-none bg-transparent p-0 text-muted-foreground hover:bg-background-alt hover:text-foreground"
+                >
+                  <PiDotsThreeBold aria-hidden className="size-5" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                side="top"
+                align="end"
+                sideOffset={10}
+                onCloseAutoFocus={(e) => {
+                  // Nach dem Zurücksetzen kann das Menü samt Knopf weg sein.
+                  if (rootRef.current?.querySelector('[data-options]')) return;
+                  e.preventDefault();
+                  rootRef.current?.querySelector<HTMLElement>('[data-mode]')?.focus();
+                }}
+              >
+                {onSaveAsDefault && (
+                  <DropdownMenuItem onSelect={() => onSaveAsDefault(layout)}>
+                    Als Standard fürs Projekt speichern
+                  </DropdownMenuItem>
+                )}
+                {onReset && (
+                  <DropdownMenuItem onSelect={onReset}>Standard wiederherstellen</DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          <button
+            type="button"
+            data-mode
+            onClick={() => {
+              focusNext.current = '[data-mode]';
+              setEditing(false);
+            }}
+            className={cn(PILL, 'bg-secondary-600 text-white hover:bg-secondary-700')}
+          >
+            Fertig
+          </button>
+        </div>
+      )}
       <AddWidgetDialog
         open={addTo !== null}
         onOpenChange={(open) => !open && setAddTo(null)}
@@ -422,9 +437,9 @@ function BoardWidget({
         className={cn('relative', editing && !isDragging && 'project-widget-wiggle')}
         style={
           {
-            '--wiggle-angle': column === 'main' ? '0.22deg' : '0.7deg',
+            '--wiggle-angle': column === 'main' ? '0.1deg' : '0.3deg',
             // Versetzt, damit die Karten nicht im Gleichschritt wackeln.
-            animationDuration: `${0.26 + (index % 3) * 0.02}s`,
+            animationDuration: `${0.4 + (index % 3) * 0.03}s`,
             animationDelay: `${-(index * 0.09 + (column === 'side' ? 0.05 : 0))}s`,
           } as CSSProperties
         }
@@ -437,7 +452,7 @@ function BoardWidget({
                 type="button"
                 onClick={() => onRemove(card)}
                 aria-label={`${name} entfernen`}
-                className="absolute -top-4 -left-3.5 grid size-11 cursor-pointer place-items-center rounded-full border-none bg-transparent p-0"
+                className={cn(CORNER_BUTTON, column === 'main' ? '-left-3.5' : '-right-3.5')}
               >
                 <span className="grid size-[30px] place-items-center rounded-full bg-grey-600 text-white shadow-md">
                   <PiMinusBold aria-hidden className="size-4" />
@@ -450,9 +465,9 @@ function BoardWidget({
               onClick={() => onMove(card, other, index)}
               onKeyDown={onKeyDown}
               aria-label={`${name} nach ${other === 'side' ? 'rechts' : 'links'} verschieben`}
-              className="absolute -top-4 -right-3.5 grid size-11 cursor-pointer place-items-center rounded-full border-none bg-transparent p-0"
+              className={cn(CORNER_BUTTON, column === 'main' ? '-right-3.5' : '-left-3.5')}
             >
-              <span className="grid size-[30px] place-items-center rounded-full bg-primary-600 text-white shadow-md">
+              <span className="grid size-[30px] place-items-center rounded-full border border-grey-200 bg-card text-muted-foreground shadow-md dark:border-grey-700">
                 {other === 'side' ? (
                   <PiArrowRightBold aria-hidden className="size-4" />
                 ) : (

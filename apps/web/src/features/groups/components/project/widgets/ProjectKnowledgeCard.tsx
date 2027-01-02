@@ -6,7 +6,6 @@ import {
   widgetFrame,
 } from '@gruenerator/ui';
 import { useContext } from 'react';
-import { PiFiles, PiUsers } from 'react-icons/pi';
 
 import { ProjectAddMenu } from '../../ProjectAddMenu';
 import { ProjectInstructionsCard } from '../../ProjectInstructionsCard';
@@ -40,7 +39,6 @@ export function ProjectKnowledgeCard({ data, onDiscuss }: ProjectKnowledgeCardPr
     >
       {!p.isSystem && (
         <WidgetSummaryRow
-          icon={PiUsers}
           title="Mitglieder"
           openLabel="Mitglieder ansehen"
           onOpen={data.onShowMembers}
@@ -64,7 +62,6 @@ export function ProjectKnowledgeCard({ data, onDiscuss }: ProjectKnowledgeCardPr
         />
       )}
       <WidgetSummaryRow
-        icon={PiFiles}
         title="Kontext"
         openLabel="Kontext ansehen"
         onOpen={data.onOpenContents}

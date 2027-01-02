@@ -7,7 +7,6 @@ import {
   WidgetRow,
 } from '@gruenerator/ui';
 import { useContext, useMemo } from 'react';
-import { PiChatText } from 'react-icons/pi';
 
 import { formatRelativeDate } from '../../projectChats';
 
@@ -25,7 +24,6 @@ export function AustauschCard({ items, onOpen, onWrite }: AustauschCardProps) {
   const posts = useMemo(() => austauschItems(items, new Set(), null), [items]);
   return (
     <WidgetCard
-      icon={PiChatText}
       title="Austausch"
       onTitle={() => onOpen(null)}
       actions={

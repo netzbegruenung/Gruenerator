@@ -1,6 +1,5 @@
 import { describeRecurrence } from '@gruenerator/shared/grueneratoren';
 import { WidgetCard, widgetAction, WidgetNote, WidgetRow } from '@gruenerator/ui';
-import { PiClockCounterClockwise } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
 import { useRecurringTasks } from '../../recurring-tasks/api';
@@ -25,7 +24,6 @@ export function ProjectTasksCard({ groupId, archived }: { groupId: string; archi
 
   return (
     <WidgetCard
-      icon={PiClockCounterClockwise}
       title="Wiederkehrend"
       actions={
         !archived && (

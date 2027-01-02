@@ -42,7 +42,7 @@ export function AddWidgetDialog({ open, onOpenChange, cards, onAdd }: AddWidgetD
                   onClick={() => onAdd(card)}
                   className="-mx-2 flex min-h-[72px] w-[calc(100%+1rem)] cursor-pointer items-center gap-3.5 rounded-[16px] border-none bg-transparent px-2 text-left font-[inherit] text-foreground hover:bg-background-alt"
                 >
-                  <span className="grid size-11 shrink-0 place-items-center rounded-control bg-primary-50 text-primary-600 dark:bg-primary-900 dark:text-primary-100">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-control bg-secondary-50 text-secondary-700 dark:bg-secondary-900 dark:text-secondary-100">
                     <Icon aria-hidden className="size-[22px]" />
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col">
@@ -53,7 +53,7 @@ export function AddWidgetDialog({ open, onOpenChange, cards, onAdd }: AddWidgetD
                   </span>
                   <span
                     aria-hidden
-                    className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-600 text-white"
+                    className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary-600 text-white"
                   >
                     <PiPlus className="size-4" />
                   </span>

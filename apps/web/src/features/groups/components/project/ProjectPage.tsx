@@ -571,7 +571,7 @@ const ProjectPage = memo(
             {!isMobile && (
               <h1
                 className={cn(
-                  'm-0 text-center text-[28px] font-medium text-balance',
+                  'm-0 text-center text-4xl font-extrabold tracking-tight text-balance text-foreground-heading',
                   PROJECT_GUTTER
                 )}
               >
