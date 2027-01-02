@@ -1,7 +1,6 @@
 import { useUserLandesverbaende } from '@gruenerator/chat';
 import { useUserProfileStore } from '@gruenerator/chat/stores';
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
-import { type GroupContentType } from '@gruenerator/contracts';
+import { type GroupContentType, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { selectOfficialCatalog } from '@gruenerator/shared/agents';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { type AddableItem, addItemsToGroup, addableKey } from '@gruenerator/shared/groups';

@@ -5,8 +5,8 @@ import {
   type CalendarEntry,
   type CalendarSubscriptionCreate,
   type CalendarView,
+  SCHEDULE_POLL_COPY,
 } from '@gruenerator/contracts';
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { toast } from '@gruenerator/ui';
 import { act, waitFor, within, fireEvent } from '@testing-library/react';

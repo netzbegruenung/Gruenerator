@@ -1,8 +1,8 @@
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import {
   type SchedulePoll,
   type SchedulePollOption,
   type SchedulePollVotes,
+  SCHEDULE_POLL_COPY,
 } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { Toaster } from '@gruenerator/ui';

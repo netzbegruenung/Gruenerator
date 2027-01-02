@@ -1,5 +1,4 @@
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
-import { type StartPage } from '@gruenerator/contracts';
+import { type StartPage, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 
 import { getIcon, getIconById as getIconFromRegistry } from '../../../config/icons';
 import { IS_GRUENERATOR, servesPath } from '../../../config/product';

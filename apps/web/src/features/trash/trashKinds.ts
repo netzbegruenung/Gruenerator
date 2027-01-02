@@ -1,5 +1,4 @@
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
-import { type TrashItem, type TrashKind } from '@gruenerator/contracts';
+import { type TrashItem, type TrashKind, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { type IconType } from 'react-icons';
 
 import {

@@ -1,5 +1,8 @@
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
-import { type ChatToolApproval, type ChatToolDecision } from '@gruenerator/contracts';
+import {
+  type ChatToolApproval,
+  type ChatToolDecision,
+  SCHEDULE_POLL_COPY,
+} from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 
 export type { ChatToolApproval, ChatToolDecision };

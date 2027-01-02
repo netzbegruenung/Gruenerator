@@ -1,5 +1,4 @@
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
-import { type CalendarSource, type CalendarView } from '@gruenerator/contracts';
+import { type CalendarSource, type CalendarView, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { CALENDAR_SOURCE_TEXT } from '@gruenerator/shared/utils';
 import { type ComponentType } from 'react';
 import {

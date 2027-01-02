@@ -1,5 +1,4 @@
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
-import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
+import { type CalendarEntry, type CalendarView, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { Announcer } from '@gruenerator/ui';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';

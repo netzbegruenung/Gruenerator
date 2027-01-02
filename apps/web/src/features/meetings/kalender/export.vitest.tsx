@@ -1,10 +1,10 @@
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import {
   calendarFeedCreateSchema,
   calendarFeedQuerySchema,
   calendarFileQuerySchema,
   type CalendarFeed,
   type CalendarView,
+  SCHEDULE_POLL_COPY,
 } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { act, waitFor, within } from '@testing-library/react';

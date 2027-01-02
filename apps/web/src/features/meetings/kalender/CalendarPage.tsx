@@ -1,10 +1,10 @@
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import {
   type CalendarEntry,
   type CalendarEvent,
   type CalendarSubscription,
   type CalendarView,
   type OwnCalendar,
+  SCHEDULE_POLL_COPY,
 } from '@gruenerator/contracts';
 import {
   FloatingEditorHeader,

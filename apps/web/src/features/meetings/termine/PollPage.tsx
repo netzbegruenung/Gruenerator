@@ -1,5 +1,4 @@
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
-import { type SchedulePoll } from '@gruenerator/contracts';
+import { type SchedulePoll, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { ApiError } from '@gruenerator/shared/api';
 import { formatPollDay } from '@gruenerator/shared/utils';
 import { announce, Button, ConfirmDialogProvider, Skeleton } from '@gruenerator/ui';

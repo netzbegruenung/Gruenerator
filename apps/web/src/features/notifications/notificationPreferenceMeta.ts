@@ -13,7 +13,7 @@
  * (apps/api/services/notifications/notificationPreferences.ts). This file is
  * display-only.
  */
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
+import { type NotificationType, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import {
   AtSign,
   CalendarCheck,
@@ -41,7 +41,6 @@ import { productText } from '../../config/product';
 
 import { NOTIFICATION_GROUPS, type NotificationGroup } from './types';
 
-import type { NotificationType } from '@gruenerator/contracts';
 import type { ComponentType } from 'react';
 
 import { HAS_CALENDAR, IS_GRUENERATOR, servesPath } from '@/config/product';

@@ -1,5 +1,4 @@
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
-import { type SchedulePoll } from '@gruenerator/contracts';
+import { type SchedulePoll, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { addItemsToGroup } from '@gruenerator/shared/groups';
 import {
   Button,

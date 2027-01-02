@@ -1,8 +1,8 @@
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import {
   type Abrechnung,
   type MeetingListItem,
   type SchedulePollListItem,
+  SCHEDULE_POLL_COPY,
 } from '@gruenerator/contracts';
 import {
   Button,

@@ -1,5 +1,4 @@
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
-import { type SchedulePoll } from '@gruenerator/contracts';
+import { type SchedulePoll, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { ConfirmDialogProvider, useConfirm, WidgetNote } from '@gruenerator/ui';
 import { useCallback, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
