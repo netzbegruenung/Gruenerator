@@ -1,25 +1,32 @@
 import { useUserGroups } from '@gruenerator/shared/groups';
 import { agendaDays, entryTimeLabel, formatPollDay } from '@gruenerator/shared/utils';
 import { useRouter } from 'expo-router';
+import { FlatList } from 'react-native';
 
-import { Cards, Note } from '../common/CardSection';
+import { Cards, Note, PREVIEW_SHOWN, Section } from '../common/CardSection';
 
-import { OverviewCard, OverviewLine, OverviewRow } from './OverviewList';
+import { CardGap, OverviewCard, OverviewLine, OverviewRow, overviewStyles } from './OverviewList';
 import { useUpcomingEntries } from './useCalendar';
 
-/** Each one asks for its entries, so not all of them at once. */
-const SHOWN = 8;
+/** What the page with all calendars is called in `/(focused)/meetings`. */
+export const ALL_CALENDARS = 'Alle Kalender';
+
+interface CalendarChoice {
+  name: string;
+  /** null: the own one. */
+  groupId: string | null;
+}
 
 /** One calendar to open, with what comes next in it. */
-function CalendarCard({
-  name,
-  groupId,
-  onPress,
-}: {
-  name: string;
-  groupId: string | null;
-  onPress: () => void;
-}) {
+function CalendarCard({ name, groupId }: CalendarChoice) {
+  const router = useRouter();
+  const onPress = () =>
+    groupId === null
+      ? router.push({ pathname: '/(focused)/meetings', params: { tab: 'Kalender' } })
+      : router.push({
+          pathname: '/(focused)/projekte/[id]/[bereich]',
+          params: { id: groupId, bereich: 'kalender' },
+        });
   const { entries, today, notices, isPending, dateLocale } = useUpcomingEntries(groupId);
   const first = agendaDays(entries, today)[0];
   const next = first?.entries[0];
@@ -35,45 +42,68 @@ function CalendarCard({
         (notices[0] ?? 'Keine Termine in den nächsten sechs Wochen');
   return (
     <OverviewCard>
-      <OverviewRow title={name} onPress={onPress}>
+      <OverviewRow title={name} kind="event" onPress={onPress}>
         <OverviewLine lines={1}>{line}</OverviewLine>
       </OverviewRow>
     </OverviewCard>
   );
 }
 
-/** The calendars on the Termine tab, as on web: the own one first, then the projects. */
-export function CalendarChoices() {
-  const router = useRouter();
+/** The calendars, as on web: the own one first, then the projects. */
+function useCalendarChoices() {
   const { data, isError } = useUserGroups();
   const projects = (data ?? [])
     .filter((group) => !group.is_system && !group.archived_at)
     .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  const choices: CalendarChoice[] = [
+    { name: 'Mein Kalender', groupId: null },
+    ...projects.map(({ id, name }) => ({ name, groupId: id })),
+  ];
+  return {
+    choices,
+    missing: isError ? <Note>Deine Projekte konnten nicht geladen werden.</Note> : undefined,
+  };
+}
+
+const keyOf = ({ groupId }: CalendarChoice) => groupId ?? 'own';
+
+/** On the Termine tab: the first ones, under a heading that opens the page with all of them. */
+export function CalendarSection() {
+  const router = useRouter();
+  const { choices, missing } = useCalendarChoices();
   return (
-    <>
-      <Cards limit={SHOWN}>
-        <CalendarCard
-          name="Mein Kalender"
-          groupId={null}
-          onPress={() =>
-            router.push({ pathname: '/(focused)/meetings', params: { tab: 'Kalender' } })
-          }
-        />
-        {projects.map(({ id, name }) => (
-          <CalendarCard
-            key={id}
-            name={name}
-            groupId={id}
-            onPress={() =>
-              router.push({
-                pathname: '/(focused)/projekte/[id]/[bereich]',
-                params: { id, bereich: 'kalender' },
-              })
-            }
-          />
+    <Section
+      title="Kalender"
+      onShowAll={
+        choices.length > 1
+          ? () => router.push({ pathname: '/(focused)/meetings', params: { tab: ALL_CALENDARS } })
+          : undefined
+      }
+    >
+      <Cards>
+        {choices.slice(0, PREVIEW_SHOWN).map((choice) => (
+          <CalendarCard key={keyOf(choice)} {...choice} />
         ))}
       </Cards>
-      {isError && <Note>Deine Projekte konnten nicht geladen werden.</Note>}
-    </>
+      {missing}
+    </Section>
+  );
+}
+
+/** All of them, as a page. Each asks for its own entries, so only those near the screen do. */
+export function CalendarPage() {
+  const { choices, missing } = useCalendarChoices();
+  return (
+    <FlatList
+      data={choices}
+      keyExtractor={keyOf}
+      renderItem={({ item }) => <CalendarCard {...item} />}
+      initialNumToRender={8}
+      windowSize={3}
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={overviewStyles.content}
+      ItemSeparatorComponent={CardGap}
+      ListFooterComponent={missing}
+    />
   );
 }

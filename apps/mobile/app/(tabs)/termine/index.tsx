@@ -1,7 +1,6 @@
-import SegmentedControl from '@expo/ui/community/segmented-control';
 import { useQueryClient } from '@tanstack/react-query';
 import { useScrollToTop } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import {
   Platform,
   RefreshControl,
@@ -11,7 +10,7 @@ import {
 } from 'react-native';
 
 import { useNeutralPageColor } from '../../../components/common/NeutralBackdrop';
-import { CalendarChoices } from '../../../components/meetings/CalendarChoices';
+import { CalendarSection } from '../../../components/meetings/CalendarChoices';
 import { MeetingList } from '../../../components/meetings/MeetingList';
 import { PollList, POLL_LIST_KEY } from '../../../components/meetings/PollList';
 import { RecentList } from '../../../components/meetings/RecentList';
@@ -24,17 +23,10 @@ import { useTabQuery } from '../../../stores/tabSearchStore';
 import { spacing } from '../../../theme';
 import { CONTENT_MAX_WIDTH } from '../../../theme/layout';
 
-const RECENT = 'Zuletzt';
-const AREAS = [
-  ['Kalender', 'kalender'],
-  ['Aufnahmen', 'meetings'],
-  ['Grudels', 'terminumfragen'],
-] as const;
-
 /**
- * The Termine tab: „Zuletzt“ with everything mixed, and a tab for each area the person may
- * use. The native control scrolls with the page: iOS's edge effect ends at the bar, so what
- * is pinned below it would let the list show through. A search goes over all of it.
+ * The Termine tab, one page like the Workplace: „Zuletzt“ with everything mixed, then each
+ * area the person may use with its first entries; the heading opens its page. A search goes
+ * over all of it.
  */
 export default function TermineScreen() {
   const pageColor = useNeutralPageColor('green');
@@ -43,9 +35,6 @@ export default function TermineScreen() {
   const { newPoll, upload, sheet } = useTermineActions();
   const query = useTabQuery('termine');
   const isSearching = query.trim().length > 0;
-  const tabs = [RECENT, ...AREAS.filter(([, f]) => allowed.has(f)).map(([name]) => name)];
-  const [chosen, setChosen] = useState(RECENT);
-  const tab = isSearching || !tabs.includes(chosen) ? RECENT : chosen;
   // A second tap on the tab scrolls to the top: natively on iOS, by this on Android.
   const scrollRef = useRef<ScrollViewInstance>(null);
   useScrollToTop(scrollRef);
@@ -79,18 +68,14 @@ export default function TermineScreen() {
         keyboardDismissMode="on-drag"
         refreshControl={<RefreshControl {...refresh} />}
       >
-        {!isSearching && tabs.length > 2 && (
-          <SegmentedControl
-            values={tabs}
-            selectedIndex={tabs.indexOf(tab)}
-            onValueChange={setChosen}
-            accessibilityLabel="Bereich"
-          />
+        <RecentList term={query} />
+        {!isSearching && (
+          <>
+            {allowed.has('kalender') && <CalendarSection />}
+            {hasMeetings && <MeetingList isSection term="" />}
+            {hasPolls && <PollList isSection />}
+          </>
         )}
-        {tab === RECENT && <RecentList term={query} />}
-        {tab === 'Kalender' && <CalendarChoices />}
-        {tab === 'Aufnahmen' && <MeetingList isInPage term="" />}
-        {tab === 'Grudels' && <PollList isInPage />}
       </ScrollView>
       {sheet}
     </TabScreen>
@@ -102,7 +87,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: CONTENT_MAX_WIDTH,
     alignSelf: 'center',
-    gap: spacing.medium,
+    gap: spacing.large,
     paddingHorizontal: spacing.medium,
     paddingTop: spacing.xsmall,
     // Clear of Android's floating button.

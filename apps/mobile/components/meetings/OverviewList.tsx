@@ -1,5 +1,5 @@
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { type ReactElement, type ReactNode, useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -14,7 +14,7 @@ import {
 import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, typography } from '../../theme';
 import { CONTENT_MAX_WIDTH } from '../../theme/layout';
-import { Cards, Note } from '../common/CardSection';
+import { CARD_GAP, Cards, Note, PREVIEW_SHOWN, Section } from '../common/CardSection';
 import { SkeletonRows } from '../common/Skeleton';
 import { ProjectCard } from '../projekte/ProjectList';
 
@@ -25,8 +25,8 @@ interface OverviewListProps<T> {
   items: T[] | undefined;
   isPending: boolean;
   refetch: () => Promise<unknown>;
-  /** As cards within a page that scrolls, not as a page. */
-  isInPage?: boolean;
+  /** In the Termine tab: the first entries as cards, under this heading that opens the page. */
+  section?: 'Aufnahmen' | 'Grudels';
   /** Entries the server does not know yet, above the others. */
   pending?: ReactNode;
   row: (item: T) => ReactElement;
@@ -48,36 +48,46 @@ export function useReload(refetch: () => Promise<unknown>) {
   return { refreshing, handleRefresh };
 }
 
-/** One area of „Termine“: loading, error and empty, as a page or as the content of one. */
+/** One area of „Termine“: loading, error and empty, as a page or as a section of the tab. */
 export function OverviewList<T extends { id: string }>(props: OverviewListProps<T>) {
-  return props.isInPage ? <OverviewCards {...props} /> : <OverviewPage {...props} />;
+  return props.section ? (
+    <OverviewSection {...props} title={props.section} />
+  ) : (
+    <OverviewPage {...props} />
+  );
 }
 
-function OverviewCards<T extends { id: string }>({
+/** Without a reload of its own: „Zuletzt“ above it loads the same lists. */
+function OverviewSection<T extends { id: string }>({
+  title,
   items,
   isPending,
-  refetch,
-  pending,
   row,
   errorText,
   emptyText,
-}: OverviewListProps<T>) {
-  useReload(refetch);
+}: OverviewListProps<T> & { title: string }) {
+  const router = useRouter();
   return (
-    <>
-      {pending}
+    <Section
+      title={title}
+      onShowAll={
+        items && items.length > 0
+          ? () => router.push({ pathname: '/(focused)/meetings', params: { tab: title } })
+          : undefined
+      }
+    >
       {isPending ? (
         <SkeletonRows count={4} leading={0} />
       ) : items && items.length > 0 ? (
-        <Cards limit={Infinity}>
-          {items.map((item) => (
+        <Cards>
+          {items.slice(0, PREVIEW_SHOWN).map((item) => (
             <OverviewCard key={item.id}>{row(item)}</OverviewCard>
           ))}
         </Cards>
-      ) : items && pending ? null : (
+      ) : (
         <Note>{items ? emptyText : errorText}</Note>
       )}
-    </>
+    </Section>
   );
 }
 
@@ -103,7 +113,7 @@ function OverviewPage<T extends { id: string }>({
     <FlatList
       data={items ?? []}
       keyExtractor={(item) => item.id}
-      renderItem={({ item }) => row(item)}
+      renderItem={({ item }) => <OverviewCard>{row(item)}</OverviewCard>}
       // iOS lays the header with its search over the page.
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={overviewStyles.content}
@@ -111,8 +121,10 @@ function OverviewPage<T extends { id: string }>({
       keyboardDismissMode="on-drag"
       onRefresh={handleRefresh}
       refreshing={refreshing}
-      ItemSeparatorComponent={Separator}
-      ListHeaderComponent={<View style={overviewStyles.header}>{pending}</View>}
+      ItemSeparatorComponent={CardGap}
+      ListHeaderComponent={
+        pending ? <View style={overviewStyles.pending}>{pending}</View> : undefined
+      }
       ListEmptyComponent={
         isPending ? (
           <ActivityIndicator accessibilityLabel={loadingLabel} style={overviewStyles.loading} />
@@ -124,6 +136,10 @@ function OverviewPage<T extends { id: string }>({
       }
     />
   );
+}
+
+export function CardGap() {
+  return <View style={overviewStyles.cardGap} />;
 }
 
 export function Separator() {
@@ -144,6 +160,7 @@ export function OverviewRow({
   accessibilityLabel,
   marker,
   kind,
+  isMixed,
   children,
 }: {
   title: string;
@@ -156,8 +173,10 @@ export function OverviewRow({
   accessibilityLabel?: string;
   /** A colour beside the entry, which says nothing by itself. */
   marker?: string;
-  /** In a list of several kinds: its symbol and name, in place of the lines. */
+  /** Its symbol. */
   kind?: EntryKind;
+  /** In a list of several kinds: the name of the kind in place of the lines. */
+  isMixed?: boolean;
   children: ReactNode;
 }) {
   const theme = useTheme();
@@ -172,7 +191,7 @@ export function OverviewRow({
       <Text style={[typography.bodyBold, { color: theme.text }]} numberOfLines={2}>
         {title}
       </Text>
-      {kind ? <OverviewLine>{KIND_LABELS[kind]}</OverviewLine> : children}
+      {kind && isMixed ? <OverviewLine>{KIND_LABELS[kind]}</OverviewLine> : children}
     </View>
   );
   if (!onPress) {
@@ -225,6 +244,8 @@ export const overviewStyles = StyleSheet.create({
     paddingBottom: 96,
   },
   card: { paddingHorizontal: 20 },
+  cardGap: { height: CARD_GAP },
+  pending: { gap: CARD_GAP, paddingBottom: CARD_GAP },
   header: { paddingBottom: spacing.xsmall },
   row: {
     flexDirection: 'row',

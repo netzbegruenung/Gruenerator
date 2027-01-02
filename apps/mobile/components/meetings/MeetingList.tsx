@@ -4,7 +4,7 @@ import { useDebouncedSearch } from '@gruenerator/shared/studio-assets';
 import { formatMeetingDay } from '@gruenerator/shared/utils';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Fragment, useCallback } from 'react';
+import { useCallback } from 'react';
 import { Alert, Platform, Text } from 'react-native';
 
 import {
@@ -15,14 +15,12 @@ import {
   useMeetingUploads,
 } from '../../stores/meetingUploadStore';
 
-import { type EntryKind } from './KindBadge';
 import {
   OverviewCard,
   OverviewLine,
   OverviewList,
   OverviewRow,
   useErrorColor,
-  Separator,
 } from './OverviewList';
 
 const POLL_MS = 5000;
@@ -69,8 +67,9 @@ function useFailedMeeting() {
   };
 }
 
-/** Recordings that are not on the server yet, above the list of a page. */
-function Uploads({ uploads }: { uploads: MeetingUpload[] }) {
+/** Recordings that are not on the server yet, above the others. */
+export function MeetingUploads() {
+  const uploads = useMeetingUploads((state) => state.uploads);
   const queryClient = useQueryClient();
   const errorColor = useErrorColor();
   const showFailed = (upload: MeetingUpload) =>
@@ -86,14 +85,15 @@ function Uploads({ uploads }: { uploads: MeetingUpload[] }) {
     );
 
   return uploads.map((upload) => (
-    <Fragment key={upload.id}>
+    <OverviewCard key={upload.id}>
       {upload.error === null ? (
-        <OverviewRow title={upload.file.name}>
+        <OverviewRow title={upload.file.name} kind="recording">
           <OverviewLine>{`Wird hochgeladen · ${upload.progress} %`}</OverviewLine>
         </OverviewRow>
       ) : (
         <OverviewRow
           title={upload.file.name}
+          kind="recording"
           onPress={() => showFailed(upload)}
           hint="Zeigt, was du tun kannst"
           icon="alert-circle-outline"
@@ -103,19 +103,8 @@ function Uploads({ uploads }: { uploads: MeetingUpload[] }) {
           </OverviewLine>
         </OverviewRow>
       )}
-      <Separator />
-    </Fragment>
-  ));
-}
-
-/** The same as cards, where the list is cards too. */
-export function MeetingUploads() {
-  const uploads = useMeetingUploads((state) => state.uploads);
-  return uploads.length === 0 ? null : (
-    <OverviewCard>
-      <Uploads uploads={uploads} />
     </OverviewCard>
-  );
+  ));
 }
 
 /** Own and shared meetings, searched on the server. */
@@ -142,11 +131,11 @@ export function useMeetings(term: string, enabled = true) {
 export function MeetingRow({
   meeting,
   search,
-  kind,
+  isMixed,
 }: {
   meeting: MeetingListItem;
   search: string;
-  kind?: EntryKind;
+  isMixed?: boolean;
 }) {
   const router = useRouter();
   const errorColor = useErrorColor();
@@ -155,7 +144,7 @@ export function MeetingRow({
   const day = formatMeetingDay(meeting.startedAt);
   if (isProcessing(meeting)) {
     return (
-      <OverviewRow title={title} kind={kind}>
+      <OverviewRow title={title} kind="recording" isMixed={isMixed}>
         <OverviewLine>{`${day} · Wird erstellt`}</OverviewLine>
       </OverviewRow>
     );
@@ -164,7 +153,8 @@ export function MeetingRow({
     return (
       <OverviewRow
         title={title}
-        kind={kind}
+        kind="recording"
+        isMixed={isMixed}
         onPress={isOwner ? () => showFailed(meeting) : undefined}
         hint="Zeigt, was du tun kannst"
         icon="alert-circle-outline"
@@ -179,7 +169,8 @@ export function MeetingRow({
   return (
     <OverviewRow
       title={title}
-      kind={kind}
+      kind="recording"
+      isMixed={isMixed}
       onPress={() =>
         router.push({
           pathname: '/(focused)/web-page',
@@ -200,7 +191,7 @@ const EMPTY = `Noch keine Meetings. Tippe auf +, um eine Aufnahme hochzuladen. $
     : 'Zum Beispiel aus der Diktiergerät-App deines Handys.'
 }`;
 
-export function MeetingList({ isInPage, term }: { isInPage?: boolean; term: string }) {
+export function MeetingList({ isSection, term }: { isSection?: boolean; term: string }) {
   const { items, search, isPending, refetch } = useMeetings(term);
   const uploads = useMeetingUploads((state) => state.uploads);
   const hasUploads = !search && uploads.length > 0;
@@ -210,14 +201,14 @@ export function MeetingList({ isInPage, term }: { isInPage?: boolean; term: stri
       isPending={isPending}
       refetch={refetch}
       row={(meeting) => <MeetingRow meeting={meeting} search={search} />}
-      isInPage={isInPage}
-      pending={hasUploads && (isInPage ? <MeetingUploads /> : <Uploads uploads={uploads} />)}
+      section={isSection ? 'Aufnahmen' : undefined}
+      pending={hasUploads && <MeetingUploads />}
       loadingLabel="Meetings werden geladen"
       errorText="Die Meetings konnten nicht geladen werden."
       emptyText={
         search
           ? 'Kein Meeting gefunden. Versuch es mit einem anderen Begriff.'
-          : uploads.length > 0
+          : uploads.length > 0 && !isSection
             ? ''
             : EMPTY
       }

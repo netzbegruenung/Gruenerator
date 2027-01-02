@@ -4,7 +4,7 @@ import { type ReactNode } from 'react';
 import { type Text as TextType } from 'react-native';
 
 import MeetingsScreen from '../app/(focused)/meetings';
-import { CalendarChoices } from '../components/meetings/CalendarChoices';
+import { CalendarSection } from '../components/meetings/CalendarChoices';
 import { RecentList } from '../components/meetings/RecentList';
 
 let mockAllowed = new Set<string>();
@@ -20,17 +20,17 @@ function mockText(text: string) {
   };
 }
 function mockRow({
-  kind,
+  isMixed,
   ...item
 }: {
-  kind: string;
+  isMixed: boolean;
   meeting?: { title: string };
   poll?: { title: string };
 }) {
   const { Text } = jest.requireActual<{ Text: typeof TextType }>('react-native');
   return (
     <>
-      <Text>{kind}</Text>
+      <Text>{isMixed ? (item.meeting ? 'recording' : 'poll') : ''}</Text>
       <Text>{(item.meeting ?? item.poll)?.title}</Text>
     </>
   );
@@ -111,12 +111,19 @@ jest.mock('../components/navigation/SubpageScreen', () => ({
   },
 }));
 jest.mock('../services/documentPicker', () => ({}));
-jest.mock('../stores/meetingUploadStore', () => ({}));
+jest.mock('../stores/meetingUploadStore', () => ({
+  useMeetingUploads: (select: (state: { uploads: unknown[] }) => unknown) =>
+    select({ uploads: [] }),
+}));
 
 beforeEach(() => {
   mockPush.mockClear();
   mockTab = 'Kalender';
 });
+
+function buttonLabels() {
+  return screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as unknown);
+}
 
 describe('an area of „Termine“ opened by a link', () => {
   it('opens the one the link names', async () => {
@@ -163,9 +170,8 @@ describe('the areas of the Termine tab', () => {
           ? { ...view, dateLocale: 'de-DE', notices: ['Nicht lesbar.'] }
           : { ...view, dateLocale: 'de-DE' }
     );
-    await render(<CalendarChoices />);
-    const names = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as unknown);
-    expect(names).toHaveLength(3);
+    await render(<CalendarSection />);
+    expect(buttonLabels()).toHaveLength(4);
     expect(screen.getByText('Heute · 18:00 · Sitzung')).toBeTruthy();
     expect(screen.getByText('Nicht lesbar.')).toBeTruthy();
     expect(screen.getAllByText(/Keine Termine/)).toHaveLength(1);
@@ -179,6 +185,22 @@ describe('the areas of the Termine tab', () => {
       pathname: '/(focused)/projekte/[id]/[bereich]',
       params: { id: 'g1', bereich: 'kalender' },
     });
+  });
+
+  it('opens the page with all calendars from the heading', async () => {
+    mockUpcoming.mockImplementation(() => ({ ...view, dateLocale: 'de-DE' }));
+    await render(<CalendarSection />);
+    await fireEvent.press(screen.getByLabelText('Kalender, alle anzeigen'));
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/(focused)/meetings',
+      params: { tab: 'Alle Kalender' },
+    });
+    await screen.unmount();
+    mockAllowed = new Set(['kalender']);
+    mockTab = 'Alle Kalender';
+    await render(<MeetingsScreen />);
+    expect(screen.getByText('Ortsverband')).toBeTruthy();
+    expect(screen.queryByLabelText('Kalender, alle anzeigen')).toBeNull();
   });
 
   it('mixes everything under „Zuletzt“, the newest first, and says what it is', async () => {

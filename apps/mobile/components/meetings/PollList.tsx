@@ -6,7 +6,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
 
-import { type EntryKind } from './KindBadge';
 import { OverviewLine, OverviewList, OverviewRow } from './OverviewList';
 
 export const POLL_LIST_KEY = ['schedule-polls', 'list'] as const;
@@ -52,14 +51,15 @@ export function usePolls(term: string, enabled = true) {
 }
 
 /** A poll itself and the form are the web pages, in the web viewer. */
-export function PollRow({ poll, kind }: { poll: SchedulePollListItem; kind?: EntryKind }) {
+export function PollRow({ poll, isMixed }: { poll: SchedulePollListItem; isMixed?: boolean }) {
   const router = useRouter();
   const { locale } = useAuth();
   const { title, shareToken } = poll;
   return (
     <OverviewRow
       title={title}
-      kind={kind}
+      kind="poll"
+      isMixed={isMixed}
       onPress={() =>
         router.push({
           pathname: '/(focused)/web-page',
@@ -72,7 +72,7 @@ export function PollRow({ poll, kind }: { poll: SchedulePollListItem; kind?: Ent
   );
 }
 
-export function PollList({ isInPage }: { isInPage?: boolean }) {
+export function PollList({ isSection }: { isSection?: boolean }) {
   const { items, isPending, refetch } = usePolls('');
   return (
     <OverviewList
@@ -80,7 +80,7 @@ export function PollList({ isInPage }: { isInPage?: boolean }) {
       isPending={isPending}
       refetch={refetch}
       row={(poll) => <PollRow poll={poll} />}
-      isInPage={isInPage}
+      section={isSection ? 'Grudels' : undefined}
       loadingLabel="Grudels werden geladen"
       errorText="Die Grudels konnten nicht geladen werden."
       emptyText="Noch keine Grudels. Schlag ein paar Termine vor und schick den Link herum."

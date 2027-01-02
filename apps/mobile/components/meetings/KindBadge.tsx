@@ -25,7 +25,7 @@ export const KIND_LABELS: Record<EntryKind, string> = {
   card: 'Aufgabe',
 };
 
-/** The symbol of an entry where kinds are mixed; its name stands beside it. */
+/** The symbol of an entry. */
 export function KindBadge({ kind }: { kind: EntryKind }) {
   const surface = useProjectSurface();
   return (

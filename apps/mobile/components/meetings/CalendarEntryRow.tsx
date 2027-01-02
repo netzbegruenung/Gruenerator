@@ -16,7 +16,7 @@ export const sourceText = (source: string): { name: string; unavailable: string 
     unavailable: 'Ein Kalender ist gerade nicht lesbar. Termine von dort fehlen.',
   };
 
-/** One entry of the calendar; an external one has nothing to open. */
+/** One entry of the calendar; an external one has nothing to open. `kind`: among other kinds. */
 export function CalendarEntryRow({ entry, kind }: { entry: ShownEntry; kind?: EntryKind }) {
   const router = useRouter();
   const { title, path } = entry;
@@ -35,6 +35,7 @@ export function CalendarEntryRow({ entry, kind }: { entry: ShownEntry; kind?: En
       title={title}
       marker={color}
       kind={kind}
+      isMixed
       accessibilityLabel={kind ? undefined : `${title}, ${time}, ${name}`}
       onPress={path === null ? undefined : () => router.push(actionUrlToRoute(path))}
     >

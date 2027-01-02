@@ -1,45 +1,38 @@
 import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
-import { Children, type ReactNode, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { type ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { BODY_FONT } from '../../theme';
 import { useProjectSurface } from '../projekte/projectSurface';
 
+import { SectionHeading } from './SectionHeading';
+
+/** So viele Einträge zeigt ein Abschnitt, dessen Überschrift den Rest öffnet. */
+export const PREVIEW_SHOWN = 3;
+/** Der Abstand zwischen zwei Karten, auch in einer Liste. */
+export const CARD_GAP = 12;
+
 /** Ein Abschnitt einer Übersicht: Überschrift, darunter Karten (Projekte, Termine). */
-export function Section({ title, children }: { title: string; children: ReactNode }) {
-  const surface = useProjectSurface();
+export function Section({
+  title,
+  onShowAll,
+  children,
+}: {
+  title: string;
+  onShowAll?: () => void;
+  children: ReactNode;
+}) {
   return (
-    <View>
-      <Text accessibilityRole="header" style={[styles.title, { color: surface.text }]}>
-        {title}
-      </Text>
-      {children}
+    <View style={styles.section}>
+      <SectionHeading title={title} onShowAll={onShowAll} />
+      <View>{children}</View>
     </View>
   );
 }
 
-/** Die Karten eines Abschnitts, auf `limit` gekürzt, bis die Person den Rest will. */
-export function Cards({ limit, children }: { limit: number; children: ReactNode }) {
-  const surface = useProjectSurface();
-  const [expanded, setExpanded] = useState(false);
-  const cards = Children.toArray(children);
-  return (
-    <>
-      <View style={styles.cards}>{expanded ? cards : cards.slice(0, limit)}</View>
-      {cards.length > limit && (
-        <Pressable
-          onPress={() => setExpanded((v) => !v)}
-          accessibilityRole="button"
-          accessibilityState={{ expanded }}
-          style={styles.footer}
-        >
-          <Text style={[styles.footerText, { color: surface.muted }]}>
-            {expanded ? 'Weniger anzeigen' : `Alle ${cards.length} anzeigen`}
-          </Text>
-        </Pressable>
-      )}
-    </>
-  );
+/** Die Karten eines Abschnitts. */
+export function Cards({ children }: { children: ReactNode }) {
+  return <View style={styles.cards}>{children}</View>;
 }
 
 export function Note({ children }: { children: ReactNode }) {
@@ -64,10 +57,8 @@ export function IconBadge({ icon }: { icon: IoniconsIconName }) {
 }
 
 const styles = StyleSheet.create({
-  title: { fontFamily: BODY_FONT, fontSize: 20, lineHeight: 26, marginBottom: 12 },
-  cards: { gap: 12 },
-  footer: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48 },
-  footerText: { fontFamily: BODY_FONT, fontSize: 14 },
+  section: { gap: CARD_GAP },
+  cards: { gap: CARD_GAP },
   iconBadge: {
     width: 40,
     height: 40,

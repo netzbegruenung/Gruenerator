@@ -43,6 +43,7 @@ export default function FocusedLayout() {
       <Stack.Screen name="parteitage/[slug]/index" options={{ title: 'Parteitag' }} />
       <Stack.Screen name="parteitage/[slug]/rede/[speechId]" options={{ title: 'Rede' }} />
       <Stack.Screen name="sticker-neu" options={{ title: 'Sticker erstellen' }} />
+      <Stack.Screen name="projekte/alle" options={{ title: 'Projekte' }} />
       <Stack.Screen name="projekte/[id]/text" options={formSheet(0.6)} />
       <Stack.Screen name="projekte/[id]/wolke" options={formSheet(0.7)} />
       <Stack.Screen name="projekte/[id]/beitrag" options={formSheet(0.7)} />
