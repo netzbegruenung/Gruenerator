@@ -4,6 +4,7 @@ import {
   type CalendarSubscription,
   type CalendarView,
   type OwnCalendar,
+  SCHEDULE_POLL_COPY,
 } from '@gruenerator/contracts';
 import {
   FloatingEditorHeader,
@@ -164,7 +165,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
   const newActions: MenuAction[] = [
     { label: 'Termin', opensDialog: true, run: () => newEvent(defaultTimes(shownDay())) },
     ...(mayPoll && !slug
-      ? [{ label: 'Terminumfrage', run: () => void navigate(NEW_POLL_PATH) }]
+      ? [{ label: SCHEDULE_POLL_COPY.name, run: () => void navigate(NEW_POLL_PATH) }]
       : []),
     { label: 'Kalender anlegen', opensDialog: true, run: create },
     { label: 'Kalender abonnieren', opensDialog: true, run: () => add('link') },

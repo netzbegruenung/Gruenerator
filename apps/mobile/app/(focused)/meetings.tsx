@@ -1,3 +1,4 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Text } from 'react-native';
@@ -19,7 +20,7 @@ import { useTheme } from '../../hooks/useTheme';
 const AREAS = [
   ['Kalender', 'kalender'],
   ['Aufnahmen', 'meetings'],
-  ['Terminumfragen', 'terminumfragen'],
+  [SCHEDULE_POLL_COPY.plural, 'terminumfragen'],
 ] as const satisfies [string, (typeof MEETINGS_FEATURES)[number]][];
 
 /**
@@ -45,7 +46,7 @@ export default function MeetingsScreen() {
     );
   }
   // The calendar only shows what is made elsewhere.
-  const add = area === 'Aufnahmen' ? upload : area === 'Terminumfragen' ? newPoll : null;
+  const add = area === 'Aufnahmen' ? upload : area === SCHEDULE_POLL_COPY.plural ? newPoll : null;
 
   return (
     <SubpageScreen
@@ -60,7 +61,7 @@ export default function MeetingsScreen() {
         <CalendarList />
       ) : area === 'Aufnahmen' ? (
         <MeetingList term={term} />
-      ) : area === 'Terminumfragen' ? (
+      ) : area === SCHEDULE_POLL_COPY.plural ? (
         <PollList />
       ) : isLoading ? null : (
         <StaticUnderHeader>

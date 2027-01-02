@@ -1,3 +1,4 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
@@ -65,7 +66,7 @@ describe('SchedulePollCard', () => {
     await fireEvent.press(screen.getByText('Öffnen'));
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/(focused)/web-page',
-      params: { path: '/termine/abc123', title: 'Terminumfrage' },
+      params: { path: '/termine/abc123', title: SCHEDULE_POLL_COPY.name },
     });
     await fireEvent.press(screen.getByText('Link kopieren'));
     expect(mockCopy).toHaveBeenCalledWith(link);

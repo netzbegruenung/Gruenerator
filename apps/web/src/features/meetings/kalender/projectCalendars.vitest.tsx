@@ -1,4 +1,4 @@
-import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
+import { type CalendarEntry, type CalendarView, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { act, waitFor, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
@@ -117,7 +117,7 @@ describe('the projects on „Mein Kalender“', () => {
     expect(names).toEqual([
       'Termine',
       'Aufnahmen',
-      'Terminumfragen',
+      SCHEDULE_POLL_COPY.plural,
       'Aufgaben',
       'Klimaschutz',
       'Ortsverband',
@@ -132,7 +132,9 @@ describe('the projects on „Mein Kalender“', () => {
     await first.user.click(await screen.findByRole('checkbox', { name: 'Klimaschutz' }));
 
     expect(
-      await screen.findByRole('link', { name: /Terminumfrage, Projekt Klimaschutz:\s*Klimarunde/ })
+      await screen.findByRole('link', {
+        name: new RegExp(`${SCHEDULE_POLL_COPY.name}, Projekt Klimaschutz:\\s*Klimarunde`),
+      })
     ).toBeVisible();
     expect(localStorage.getItem('gruenerator-kalender')).toContain('"projects":["id-Klimaschutz"]');
     first.unmount();
@@ -227,7 +229,7 @@ describe('the projects on „Mein Kalender“', () => {
     await mount();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Projekt „Klimaschutz“: Terminumfragen sind gerade nicht lesbar. Sie fehlen hier.'
+      `Projekt „Klimaschutz“: ${SCHEDULE_POLL_COPY.plural} sind gerade nicht lesbar. Sie fehlen hier.`
     );
     await settle();
     expect(screen.queryByText('Keine Termine in diesem Zeitraum')).not.toBeInTheDocument();
@@ -268,7 +270,11 @@ describe('the calendar of a project', () => {
     );
     await mount(CLIMATE);
 
-    expect(await screen.findByRole('link', { name: /Terminumfrage:\s*Klimarunde/ })).toBeVisible();
+    expect(
+      await screen.findByRole('link', {
+        name: new RegExp(`${SCHEDULE_POLL_COPY.name}:\\s*Klimarunde`),
+      })
+    ).toBeVisible();
     expect(await screen.findByRole('heading', { name: 'Klimaschutz' })).toBeVisible();
     expect(screen.getAllByRole('checkbox')).toHaveLength(4);
     expect(screen.queryByText(/Verbinde deinen Kalender|Ob Kalender verbunden/)).toBeNull();
@@ -286,7 +292,7 @@ describe('the calendar of a project', () => {
     const { user } = await mount(CLIMATE);
     await screen.findByRole('link', { name: /Klimarunde/ });
 
-    for (const name of ['Aufnahmen', 'Terminumfragen', 'Aufgaben', 'Termine'])
+    for (const name of ['Aufnahmen', SCHEDULE_POLL_COPY.plural, 'Aufgaben', 'Termine'])
       await user.click(box(name));
 
     await waitFor(() => expect(events('Klimarunde')).toHaveLength(0));

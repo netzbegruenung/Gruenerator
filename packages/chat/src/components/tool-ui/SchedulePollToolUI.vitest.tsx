@@ -1,3 +1,4 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -28,7 +29,9 @@ const show = (value: unknown) =>
 describe('SchedulePollToolUI', () => {
   it('shows the dates with their numbers and the link', () => {
     show(result);
-    expect(screen.getByRole('region', { name: 'Terminumfrage Vorstand' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: `${SCHEDULE_POLL_COPY.name} Vorstand` })
+    ).toBeInTheDocument();
     expect(screen.getByText('2 ja, 1 zur Not')).toBeInTheDocument();
     expect(screen.getByText('3 Antworten')).toBeInTheDocument();
     expect(screen.getByText('ab 18:00')).toBeInTheDocument();

@@ -14,6 +14,7 @@ import {
   type SchedulePoll,
   type SchedulePollListItem,
   type UpdateSchedulePollBody,
+  SCHEDULE_POLL_COPY,
 } from '@gruenerator/contracts';
 
 import { createLogger } from '../../utils/logger.js';
@@ -246,7 +247,7 @@ async function tellOwner(poll: LockedPoll): Promise<void> {
     userId: poll.user_id,
     type: 'schedule_poll_answer',
     title: `Neue Antwort: ${poll.title}`,
-    body: 'Auf deine Terminumfrage wurde geantwortet.',
+    body: `Auf deine Umfrage (${SCHEDULE_POLL_COPY.name}) wurde geantwortet.`,
     actionUrl: pollPath(poll.share_token),
     groupKey,
     metadata: { pollId: poll.id },

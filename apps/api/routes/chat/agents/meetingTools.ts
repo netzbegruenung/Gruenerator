@@ -18,6 +18,7 @@ import {
   isoDaySchema,
   type Meeting,
   type MeetingListItem,
+  SCHEDULE_POLL_COPY,
 } from '@gruenerator/contracts';
 import { extractSlugSuffix, meetingPath } from '@gruenerator/shared/utils';
 import { tool, type Tool } from 'ai';
@@ -415,7 +416,7 @@ export function makeMeetingTools(
 
   return {
     kalender_lesen: tool({
-      description: `Liest den Kalender der Person für höchstens ${CALENDAR_MAX_DAYS} Tage, nach Tagen geordnet: Aufnahmen von Meetings, eigene Termine (auch die aus Projekten), festgelegte Termine aus Terminumfragen (Terminumfragen), fällige Board-Aufgaben${external ? ' und die Termine aus verbundenen Google- und Outlook-Kalendern und aus abonnierten Kalendern' : ''}. Heute ist ${berlinDay(new Date())}.
+      description: `Liest den Kalender der Person für höchstens ${CALENDAR_MAX_DAYS} Tage, nach Tagen geordnet: Aufnahmen von Meetings, eigene Termine (auch die aus Projekten), festgelegte Termine aus Umfragen (${SCHEDULE_POLL_COPY.plural}), fällige Board-Aufgaben${external ? ' und die Termine aus verbundenen Google- und Outlook-Kalendern und aus abonnierten Kalendern' : ''}. Heute ist ${berlinDay(new Date())}.
 
 NUTZE als ersten Schritt auch, wenn die Person etwas verschieben, absagen oder ändern will, das ein Termin sein kann (Zahnarzt, Sitzung, Telefonat). Nennt sie keinen Tag, lies ab heute die nächsten Wochen, nicht nur heute.
 
@@ -472,7 +473,7 @@ Steht etwas unter „nicht_lesbar“, sag das dazu; daraus folgt nie, dass die P
             // offene Terminumfragen stehen gar nicht darin (27.12.2026).
             ...(filter.suche && selected.entries.length === 0
               ? [
-                  `Nichts gefunden heißt nicht, dass es den Termin nicht gibt: Er kann anders heißen. Lies den Zeitraum einmal ohne „suche“.${ctx.state.schedulePollsEntitled ? ' Oder es ist eine offene Terminumfrage gemeint: terminumfragen_lesen.' : ''}`,
+                  `Nichts gefunden heißt nicht, dass es den Termin nicht gibt: Er kann anders heißen. Lies den Zeitraum einmal ohne „suche“.${ctx.state.schedulePollsEntitled ? ` Oder es ist eine offene Umfrage (${SCHEDULE_POLL_COPY.name}) gemeint: terminumfragen_lesen.` : ''}`,
                 ]
               : []),
             ...(external || project

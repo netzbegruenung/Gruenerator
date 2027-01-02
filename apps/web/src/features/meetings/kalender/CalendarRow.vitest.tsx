@@ -1,4 +1,4 @@
-import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
+import { type CalendarEntry, type CalendarView, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { act, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
@@ -77,7 +77,7 @@ describe('with the calendar unlocked, but not meetings', () => {
     const { user } = await mount();
     expect(await screen.findByRole('link', { name: /^Kalender/ })).toBeTruthy();
     expect(row()).toBeTruthy();
-    for (const name of ['Zuletzt', 'Aufnahmen', 'Terminumfragen']) {
+    for (const name of ['Zuletzt', 'Aufnahmen', SCHEDULE_POLL_COPY.plural]) {
       expect(screen.queryByRole('link', { name })).toBeNull();
     }
     await user.click(screen.getByRole('button', { name: /Neu/ }));

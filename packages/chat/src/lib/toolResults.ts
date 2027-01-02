@@ -7,6 +7,8 @@
 // `iconKey` → lucide components, mobile maps `iconKey` → Ionicons names; both
 // feed off the same labels, accessors, citation builders, and research parser.
 
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
+
 import { type SerializableCitation } from '../components/tool-ui/citation/schema';
 
 import { productText } from './instanceState';
@@ -414,32 +416,32 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     accent: 'personal',
   },
   terminumfragen_werkzeuge_laden: {
-    label: 'Terminumfragen',
-    activeLabel: 'Öffne die Terminumfragen',
+    label: SCHEDULE_POLL_COPY.plural,
+    activeLabel: `Öffne ${SCHEDULE_POLL_COPY.plural} …`,
     iconKey: 'book',
     accent: 'retrieval',
-    summarize: () => 'Terminumfragen freigeschaltet',
+    summarize: () => `${SCHEDULE_POLL_COPY.plural} freigeschaltet`,
   },
   terminumfragen_lesen: {
-    label: 'Terminumfragen',
-    activeLabel: 'Lese die Terminumfragen …',
+    label: SCHEDULE_POLL_COPY.plural,
+    activeLabel: `Lese ${SCHEDULE_POLL_COPY.plural} …`,
     iconKey: 'book',
     accent: 'personal',
   },
   terminumfrage_anlegen: {
-    label: 'Terminumfrage',
-    activeLabel: 'Lege die Terminumfrage an …',
+    label: SCHEDULE_POLL_COPY.name,
+    activeLabel: `Lege die Umfrage (${SCHEDULE_POLL_COPY.name}) an …`,
     iconKey: 'book',
     accent: 'personal',
   },
   terminumfrage_bearbeiten: {
-    label: 'Terminumfrage ändern',
-    activeLabel: 'Ändere die Terminumfrage …',
+    label: `${SCHEDULE_POLL_COPY.name} ändern`,
+    activeLabel: `Ändere die Umfrage (${SCHEDULE_POLL_COPY.name}) …`,
     iconKey: 'book',
     accent: 'personal',
   },
   terminumfrage_antworten: {
-    label: 'Terminumfrage beantworten',
+    label: `${SCHEDULE_POLL_COPY.name} beantworten`,
     activeLabel: 'Trage deine Antwort ein …',
     iconKey: 'book',
     accent: 'personal',
@@ -451,8 +453,8 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     accent: 'personal',
   },
   terminumfrage_teilen: {
-    label: 'Terminumfrage teilen',
-    activeLabel: 'Teile die Terminumfrage …',
+    label: `${SCHEDULE_POLL_COPY.name} teilen`,
+    activeLabel: `Teile die Umfrage (${SCHEDULE_POLL_COPY.name}) …`,
     iconKey: 'book',
     accent: 'personal',
   },
@@ -463,8 +465,8 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     accent: 'personal',
   },
   terminumfrage_loeschen: {
-    label: 'Terminumfrage löschen',
-    activeLabel: 'Lösche die Terminumfrage …',
+    label: `${SCHEDULE_POLL_COPY.name} löschen`,
+    activeLabel: `Lösche die Umfrage (${SCHEDULE_POLL_COPY.name}) …`,
     iconKey: 'book',
     accent: 'personal',
   },

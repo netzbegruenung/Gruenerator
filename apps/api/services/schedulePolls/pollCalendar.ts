@@ -3,7 +3,7 @@
  * mit `withOwn` die eigenen (Termine im Grünerator, festgelegte Terminumfragen, Abos).
  * Wer die eigenen lesen darf, entscheidet, wer aufruft.
  */
-import { type SchedulePollOption } from '@gruenerator/contracts';
+import { type SchedulePollOption, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 
 import { createLogger } from '../../utils/logger.js';
 import { withTimeout } from '../../utils/withTimeout.js';
@@ -94,8 +94,8 @@ async function readOwnCalendars(
       // Die Terminumfrage selbst steht sich nicht im Weg, auch wenn sie schon festgelegt ist.
       const others = polls.value.filter(({ shareToken }) => shareToken !== token);
       add(others.map(pollEntry));
-      if (others.length > 0) read.add('festgelegte Terminumfragen');
-    } else unreadable.add('festgelegte Terminumfragen');
+      if (others.length > 0) read.add(`festgelegte Umfragen (${SCHEDULE_POLL_COPY.plural})`);
+    } else unreadable.add(`festgelegte Umfragen (${SCHEDULE_POLL_COPY.plural})`);
     if (!subscriptionsFailed && subscribed.status === 'fulfilled') {
       add(subscribed.value.entries);
       for (const { name, status } of subscribed.value.subscriptions) {

@@ -1,4 +1,4 @@
-import { type Meeting, type MeetingListItem } from '@gruenerator/contracts';
+import { type Meeting, type MeetingListItem, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const services = vi.hoisted(() => ({
@@ -222,11 +222,11 @@ describe('kalender_lesen', () => {
         tag: '2027-01-12',
         eintraege: [
           'ganztägig „Plakate“ (Aufgabe fällig)',
-          '18:00–20:00 „Vorstand“ (Terminumfrage)',
+          `18:00–20:00 „Vorstand“ (${SCHEDULE_POLL_COPY.name})`,
         ],
       },
-      { tag: '2027-01-16', eintraege: ['ganztägig „Klausur“ (Terminumfrage)'] },
-      { tag: '2027-01-17', eintraege: ['ganztägig „Klausur“ (Terminumfrage)'] },
+      { tag: '2027-01-16', eintraege: [`ganztägig „Klausur“ (${SCHEDULE_POLL_COPY.name})`] },
+      { tag: '2027-01-17', eintraege: [`ganztägig „Klausur“ (${SCHEDULE_POLL_COPY.name})`] },
     ]);
     expect(result).not.toHaveProperty('nicht_lesbar');
   });
@@ -273,6 +273,12 @@ describe('kalender_lesen', () => {
       suche: 'Pressetelefonat',
     });
     expect(result.note).toMatch(/kann anders heißen/);
+  });
+
+  it('points the entitled to the open polls, by name', async () => {
+    const week = { von: '2027-01-11', bis: '2027-01-17', suche: 'Pressetelefonat' };
+    const result = await call('kalender_lesen', week, true, { schedulePollsEntitled: true });
+    expect(result.note).toContain(`eine offene Umfrage (${SCHEDULE_POLL_COPY.name}) gemeint`);
   });
 
   it('reads nothing when the chat cannot be marked private', async () => {

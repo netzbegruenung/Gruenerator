@@ -1,3 +1,4 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { type ReactNode, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
@@ -45,7 +46,7 @@ export function useNewEntry(): {
     actions: [
       ...(canRecord ? recordActions : []),
       ...(tools.has('terminumfragen')
-        ? [{ label: 'Terminumfrage', run: () => void navigate(NEW_POLL_PATH) }]
+        ? [{ label: SCHEDULE_POLL_COPY.name, run: () => void navigate(NEW_POLL_PATH) }]
         : []),
       ...(servesPath(NEW_EXPENSES)
         ? [{ label: 'Reisekosten', run: () => void navigate(NEW_EXPENSES) }]

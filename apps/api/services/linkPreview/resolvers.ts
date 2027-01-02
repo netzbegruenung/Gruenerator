@@ -5,6 +5,7 @@
  * "nothing to show": unknown, private, expired or blocked items keep the
  * generic card and never reveal that they exist.
  */
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { type Request } from 'express';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
@@ -129,7 +130,7 @@ const schedulePoll: Resolver = async (token) => {
     const poll = await openPoll(token, { userId: null, guestSecret: null });
     return {
       title: poll.title,
-      description: 'Terminumfrage: Wann passt es dir?',
+      description: `${SCHEDULE_POLL_COPY.name}: Wann passt es dir?`,
       image: null,
     };
   } catch (error) {

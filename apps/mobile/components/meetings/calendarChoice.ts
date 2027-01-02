@@ -9,6 +9,7 @@ import {
   type CalendarSource,
   type CalendarView,
   type OwnCalendar,
+  SCHEDULE_POLL_COPY,
 } from '@gruenerator/contracts';
 import { CALENDAR_SOURCE_TEXT } from '@gruenerator/shared/utils';
 
@@ -46,7 +47,7 @@ const AUTOMATIC = [HEX.indigo, HEX.orange, HEX.teal, HEX.pink, HEX.olive, HEX.re
 
 const OWN_KINDS = [
   ['recording', 'Aufnahmen'],
-  ['poll', 'Terminumfragen'],
+  ['poll', SCHEDULE_POLL_COPY.plural],
   ['card', 'Aufgaben'],
   ['event', 'Termine'],
 ] as const;

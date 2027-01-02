@@ -8,7 +8,7 @@
  */
 import { createHash } from 'node:crypto';
 
-import { friendHintKindSchema } from '@gruenerator/contracts';
+import { SCHEDULE_POLL_COPY, friendHintKindSchema } from '@gruenerator/contracts';
 
 import { berlinClock, daysBetween, shiftDay } from '../../briefing/time.js';
 import { pollPath } from '../../schedulePolls/pollService.js';
@@ -263,7 +263,9 @@ export function pollFinds(polls: readonly SchedulePollListItem[], today: string)
           { label: 'Antworten', value: String(poll.answerCount) },
           { label: 'Termin festgelegt', value: 'noch nicht' },
         ],
-        evidence: [{ label: `Terminumfrage ${title}`, url: pollPath(poll.shareToken) }],
+        evidence: [
+          { label: `${SCHEDULE_POLL_COPY.name} ${title}`, url: pollPath(poll.shareToken) },
+        ],
         notRead: 'Wer noch antworten will',
       },
     ];

@@ -1,3 +1,4 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import Datenschutz from '../../components/pages/greendesk/Datenschutz';
@@ -73,7 +74,7 @@ describe('Greendesk pages', () => {
 it('shows the polls as an area of their own, without the recordings', () => {
   useAuthStore.setState({ user: { id: 'u', is_admin: true } as never });
   renderWithProviders(<MeetingsPage />, { route: '/meetings/termine' });
-  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Terminumfragen');
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(SCHEDULE_POLL_COPY.plural);
   expect(screen.queryByText('Aufnahmen')).not.toBeInTheDocument();
   expect(screen.queryByRole('navigation', { name: 'Bereiche' })).not.toBeInTheDocument();
   useAuthStore.setState({ user: null });

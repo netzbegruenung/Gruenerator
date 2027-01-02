@@ -1,3 +1,4 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { type ReactNode } from 'react';
@@ -134,7 +135,7 @@ describe('an area of „Termine“ opened by a link', () => {
     expect(screen.getByText('Mein Kalender')).toBeTruthy();
     expect(screen.getByText('Monat')).toBeTruthy();
     await screen.unmount();
-    mockTab = 'Terminumfragen';
+    mockTab = SCHEDULE_POLL_COPY.plural;
     await render(<MeetingsScreen />);
     expect(screen.getByText('Umfragen')).toBeTruthy();
   });

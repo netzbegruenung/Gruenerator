@@ -13,6 +13,7 @@
  * (apps/api/services/notifications/notificationPreferences.ts). This file is
  * display-only.
  */
+import { type NotificationType, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import {
   AtSign,
   CalendarCheck,
@@ -40,7 +41,6 @@ import { productText } from '../../config/product';
 
 import { NOTIFICATION_GROUPS, type NotificationGroup } from './types';
 
-import type { NotificationType } from '@gruenerator/contracts';
 import type { ComponentType } from 'react';
 
 import { HAS_CALENDAR, IS_GRUENERATOR, servesPath } from '@/config/product';
@@ -324,14 +324,14 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     group: 'system',
   },
   schedule_poll_answer: {
-    label: 'Antwort auf Terminumfrage',
-    description: 'Wenn jemand auf deine Terminumfrage antwortet',
+    label: `Antwort auf ${SCHEDULE_POLL_COPY.name}`,
+    description: 'Wenn jemand auf deine Umfrage antwortet',
     icon: CalendarCheck,
     group: 'system',
   },
   schedule_poll_decided: {
     label: 'Termin festgelegt',
-    description: 'Wenn bei einer Terminumfrage, auf die du geantwortet hast, der Termin steht',
+    description: 'Wenn bei einer Umfrage, auf die du geantwortet hast, der Termin steht',
     icon: CalendarCheck,
     group: 'system',
   },

@@ -7,6 +7,8 @@
  */
 import { z } from 'zod';
 
+import { SCHEDULE_POLL_COPY } from '../copy/schedulePoll.js';
+
 export const earlyAccessFeatureSchema = z.enum([
   'studio-ki-schnitt',
   'sites',
@@ -24,7 +26,7 @@ export const EARLY_ACCESS_FEATURES = {
   meetings: { title: 'Meetings', path: '/meetings' },
   kalender: { title: 'Kalender', path: '/meetings/kalender' },
   parteitage: { title: 'Parteitage', path: '/parteitage' },
-  terminumfragen: { title: 'Terminumfragen', path: '/meetings/termine' },
+  terminumfragen: { title: SCHEDULE_POLL_COPY.plural, path: '/meetings/termine' },
 } as const satisfies Record<EarlyAccessFeature, { title: string; path: string }>;
 
 /**

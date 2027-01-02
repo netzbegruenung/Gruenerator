@@ -18,6 +18,16 @@
  * `getPostgresAndCheckMembership`, das Werkzeug über `getGroupForMember`).
  */
 import {
+  type BoardContent,
+  type BoardPreview,
+  type GroupContentType,
+  type GroupShareMeta,
+  type ReactionSummary,
+  type ShareContentBody,
+  type TextFormKind,
+  SCHEDULE_POLL_COPY,
+} from '@gruenerator/contracts';
+import {
   SKILLS,
   canonicalSkillMention,
   getSystemAgent,
@@ -51,15 +61,6 @@ import {
 } from './projectSearchState.js';
 
 import type { PostgresService } from '../../database/services/PostgresService.js';
-import type {
-  BoardContent,
-  BoardPreview,
-  GroupContentType,
-  GroupShareMeta,
-  ReactionSummary,
-  ShareContentBody,
-  TextFormKind,
-} from '@gruenerator/contracts';
 
 /** Contract-Typ → Tabelle, wo die beiden auseinanderfallen. */
 export const CONTENT_TABLE_NAME_MAP: Record<string, string> = {
@@ -99,7 +100,7 @@ export const CONTENT_LABELS: Record<string, string> = {
   user_text_forms: 'ein Rezept',
   nextcloud_share_link: productText('eine Wolke-Verbindung'),
   user_sites: 'eine Website',
-  schedule_polls: 'eine Terminumfrage',
+  schedule_polls: `eine Umfrage (${SCHEDULE_POLL_COPY.name})`,
 };
 
 export interface ShareContentToGroupInput {

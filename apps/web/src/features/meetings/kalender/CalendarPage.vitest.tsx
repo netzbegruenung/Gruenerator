@@ -1,4 +1,4 @@
-import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
+import { type CalendarEntry, type CalendarView, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { Announcer } from '@gruenerator/ui';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
@@ -169,7 +169,7 @@ describe('CalendarPage', () => {
     const { user } = await mount();
 
     await user.click(screen.getByRole('button', { name: 'Neu' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Terminumfrage' }));
+    await user.click(await screen.findByRole('menuitem', { name: SCHEDULE_POLL_COPY.name }));
     expect(location()).toBe('/meetings/termine/neu');
   });
 
@@ -207,7 +207,14 @@ describe('CalendarPage', () => {
     const sidebar = within(screen.getByRole('complementary', { name: 'Kalenderauswahl' }));
     expect(
       sidebar.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)
-    ).toEqual(['Termine', 'Vorstand', 'Aufnahmen', 'Terminumfragen', 'Aufgaben', 'Google']);
+    ).toEqual([
+      'Termine',
+      'Vorstand',
+      'Aufnahmen',
+      SCHEDULE_POLL_COPY.plural,
+      'Aufgaben',
+      'Google',
+    ]);
   });
 
   it('does not claim an empty list while a calendar is missing', async () => {
@@ -226,7 +233,13 @@ describe('CalendarPage', () => {
       const { user } = await mount(`/meetings/kalender/mein?ansicht=${ansicht}&datum=2027-01-12`);
       await screen.findByText('Fraktion');
 
-      for (const name of ['Aufnahmen', 'Terminumfragen', 'Aufgaben', 'Termine', 'Google']) {
+      for (const name of [
+        'Aufnahmen',
+        SCHEDULE_POLL_COPY.plural,
+        'Aufgaben',
+        'Termine',
+        'Google',
+      ]) {
         await user.click(screen.getByRole('checkbox', { name }));
       }
 

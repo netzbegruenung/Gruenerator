@@ -1,10 +1,11 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { create } from 'zustand';
 
 /** The tabs with a search, by route name, and what their field says. */
 export const TAB_SEARCH = {
   projekte: 'Projekte durchsuchen',
   studio: 'Workplace durchsuchen',
-  termine: 'Aufnahmen und Terminumfragen durchsuchen',
+  termine: `Aufnahmen und ${SCHEDULE_POLL_COPY.plural} durchsuchen`,
 } as const;
 export type SearchTab = keyof typeof TAB_SEARCH;
 

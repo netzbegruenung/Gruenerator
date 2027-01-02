@@ -41,6 +41,8 @@ import { fileURLToPath } from 'node:url';
 
 import ts from 'typescript';
 
+import { constantText } from './lib/ast.mjs';
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../..');
 const OUT_FILE = path.join(REPO_ROOT, 'documentation/src/generated/settings.json');
@@ -74,14 +76,13 @@ function parse(relFile) {
 
 /** The docs describe the Grünerator: read through the code that words a text per product. */
 function gruenerText(node) {
-  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
   if (ts.isConditionalExpression(node) && node.condition.getText() === 'IS_GRUENERATOR') {
     return gruenerText(node.whenTrue);
   }
   if (ts.isCallExpression(node) && node.expression.getText() === 'productText') {
     return gruenerText(node.arguments[0]);
   }
-  return undefined;
+  return constantText(node);
 }
 
 function stringProp(obj, name) {

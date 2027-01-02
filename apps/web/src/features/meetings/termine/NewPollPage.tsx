@@ -1,3 +1,4 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { useNavigate } from 'react-router-dom';
 
 import withAuthRequired from '../../../components/common/LoginRequired/withAuthRequired';
@@ -11,7 +12,7 @@ import { toSlots } from './slots';
 import { formPage } from './styles';
 import { useCreatePoll } from './usePolls';
 
-const TITLE = 'Neue Terminumfrage';
+const TITLE = SCHEDULE_POLL_COPY.newTitle;
 const BAR = { title: TITLE, canEdit: false, onRename: () => {} };
 
 function NewPollPage() {

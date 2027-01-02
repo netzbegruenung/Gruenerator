@@ -1,3 +1,5 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
+
 /**
  * Grundlage ist die kanzleifinale Fassung (datenschutz frankfurt · Schönberger &
  * Dielmann, 09.07.2026). Abweichend davon ist die Liste der Auftragsverarbeiter
@@ -806,7 +808,7 @@ const Datenschutz = () => {
         aufnimmt, ist die Rechtsgrundlage Art. 6 Abs. 1 lit. b DSGVO.
       </p>
 
-      <h3 id="terminumfragen">Terminumfragen</h3>
+      <h3 id="terminumfragen">{SCHEDULE_POLL_COPY.plural}</h3>
       <p>
         Legst Du eine Terminumfrage an, speichert der GRÜNERATOR auf eigenen Servern Titel, Termine,
         Ort und Notiz sowie die Antworten der Eingeladenen. Wer mit Konto antwortet, erscheint mit

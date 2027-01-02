@@ -2,6 +2,7 @@ import {
   type Abrechnung,
   type MeetingListItem,
   type SchedulePollListItem,
+  SCHEDULE_POLL_COPY,
 } from '@gruenerator/contracts';
 import {
   Button,
@@ -49,13 +50,13 @@ import { useNewEntry } from './useNewEntry';
 const RECENT_COUNT = 20;
 
 /** Where only the polls are served, they are the whole page. */
-const TITLE = servesPath(RECENT_PATH) ? 'Termine' : 'Terminumfragen';
+const TITLE = servesPath(RECENT_PATH) ? 'Termine' : SCHEDULE_POLL_COPY.plural;
 
 const TABS = [
   { href: RECENT_PATH, label: 'Zuletzt' },
   { href: CALENDAR_PATH, label: 'Kalender', badge: TEST_PHASE },
   { href: RECORDINGS_PATH, label: 'Aufnahmen', badge: TEST_PHASE },
-  { href: POLLS_PATH, label: 'Terminumfragen' },
+  { href: POLLS_PATH, label: SCHEDULE_POLL_COPY.plural },
   { href: EXPENSES_PATH, label: 'Reisekosten', badge: TEST_PHASE },
 ];
 
@@ -90,7 +91,7 @@ const EMPTY: Record<string, string> = {
   [RECENT_PATH]:
     'Noch nichts da. Nimm ein Meeting auf, frag nach einem Termin oder rechne eine Reise ab.',
   [RECORDINGS_PATH]: 'Noch keine Meetings. Nimm eins auf oder lade eine Aufnahme hoch.',
-  [POLLS_PATH]: 'Noch keine Terminumfragen. Schlag ein paar Termine vor und schick den Link herum.',
+  [POLLS_PATH]: 'Noch keine Umfragen. Schlag ein paar Termine vor und schick den Link herum.',
   [EXPENSES_PATH]:
     'Noch keine Abrechnungen. Wähl eine Veranstaltung, den Rest füllen wir so weit wie möglich vor.',
 };
@@ -207,7 +208,7 @@ function MeetingsPage() {
               <PollRow
                 key={entry.item.id}
                 poll={entry.item}
-                kind={isRecent ? 'Terminumfrage' : null}
+                kind={isRecent ? SCHEDULE_POLL_COPY.name : null}
               />
             ) : entry.kind === 'calendar' ? (
               <CalendarRow key={entry.item.href} {...entry.item} />

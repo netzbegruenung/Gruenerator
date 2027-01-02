@@ -8,7 +8,7 @@ const { composeHintMessage, hintPrompt, validateHints, writeHints } =
 
 import type { Find } from './finds.js';
 import type { HintPromptInput, HintVerdict } from './hintLines.js';
-import type { FriendTone } from '@gruenerator/contracts';
+import { type FriendTone, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 
 const TODAY = '2027-01-07';
 
@@ -146,7 +146,7 @@ describe('hintPrompt', () => {
       'Mag kurze Sätze',
       'Person: Danke',
       '- Terminüberschneidung, 03.01., 👎',
-      '- Terminumfrage läuft ab, 02.01.',
+      `- ${SCHEDULE_POLL_COPY.name} läuft ab, 02.01.`,
       'hinweise_abgeben',
     ]) {
       expect(prompt).toContain(part);

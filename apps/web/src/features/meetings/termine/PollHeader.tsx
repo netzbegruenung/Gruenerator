@@ -73,7 +73,7 @@ function OwnerHeader({
 
   const handleDelete = async () => {
     const confirmed = await confirm({
-      title: 'Terminumfrage löschen?',
+      title: 'Umfrage löschen?',
       description: `„${poll.title}“ kommt in den Papierkorb. Der Link funktioniert dann nicht mehr.`,
     });
     if (!confirmed) return;
@@ -124,7 +124,7 @@ function OwnerHeader({
           start={
             <PillTitle
               title={poll.title}
-              menuLabel="Menü der Terminumfrage"
+              menuLabel="Menü der Umfrage"
               leadingItems={
                 <>
                   <PillMenuItem onSelect={edit.run}>{edit.label}</PillMenuItem>

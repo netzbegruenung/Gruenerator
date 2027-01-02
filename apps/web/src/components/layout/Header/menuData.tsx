@@ -1,4 +1,4 @@
-import { type StartPage } from '@gruenerator/contracts';
+import { type StartPage, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 
 import { getIcon, getIconById as getIconFromRegistry } from '../../../config/icons';
 import { IS_GRUENERATOR, servesPath } from '../../../config/product';
@@ -50,9 +50,9 @@ export type DirectMenuItemsResult = Record<string, MenuItemType>;
 export const GLOBAL_SEARCH_ITEM_ID = 'globalSearch';
 
 const TERMINE_DESCRIPTIONS: Record<TerminePath, string> = {
-  '/meetings': 'Aufnahmen, Terminumfragen und Reisekosten',
+  '/meetings': `Aufnahmen, ${SCHEDULE_POLL_COPY.plural} und Reisekosten`,
   '/meetings/kalender': 'Kalender und Reisekosten',
-  '/meetings/termine': 'Terminumfragen und Reisekosten',
+  '/meetings/termine': `${SCHEDULE_POLL_COPY.plural} und Reisekosten`,
 };
 
 // Direkte Menüpunkte ohne Dropdown
@@ -148,7 +148,7 @@ export const getDirectMenuItems = ({
     {
       id: 'terminumfragen',
       path: '/meetings/termine',
-      title: 'Terminumfragen',
+      title: SCHEDULE_POLL_COPY.plural,
       description: 'Herausfinden, wann alle können',
       icon: getIcon('navigation', 'meetings'),
       activePaths: ['/meetings/termine', '/termine'],

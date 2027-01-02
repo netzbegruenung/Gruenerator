@@ -1,3 +1,4 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import {
   agenturaToMarketplaceHref,
   stickerDiscoverToMarketplaceHref,
@@ -99,14 +100,14 @@ export function actionUrlToRoute(url: string): Href {
   if (path.startsWith('/meetings/kalender/'))
     return { pathname: '/(fullscreen)/web-viewer', params: { path: url, title: 'Kalender' } };
   if (path === '/meetings/termine')
-    return { pathname: '/(focused)/meetings', params: { tab: 'Terminumfragen' } };
+    return { pathname: '/(focused)/meetings', params: { tab: SCHEDULE_POLL_COPY.plural } };
   if (path === '/meetings/termine/neu')
     return {
       pathname: '/(fullscreen)/web-viewer',
-      params: { path: url, title: 'Neue Terminumfrage' },
+      params: { path: url, title: SCHEDULE_POLL_COPY.newTitle },
     };
   if (isPushedPage(url)) {
-    const title = path.startsWith('/meetings/') ? 'Meeting' : 'Terminumfrage';
+    const title = path.startsWith('/meetings/') ? 'Meeting' : SCHEDULE_POLL_COPY.name;
     return { pathname: '/(focused)/web-page', params: { path: url, title } };
   }
   if (path.startsWith('/meetings/'))

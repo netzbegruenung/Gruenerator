@@ -301,6 +301,7 @@ export * from './schemas/contentSync.js';
 export * from './schemas/monitor.js';
 export * from './schemas/wrapped.js';
 export * from './schemas/earlyAccess.js';
+export * from './copy/schedulePoll.js';
 export * from './schemas/siteDraft.js';
 export * from './schemas/siteOps.js';
 export * from './schemas/sites.js';

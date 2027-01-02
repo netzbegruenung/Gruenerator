@@ -1,4 +1,4 @@
-import { type CalendarEntry } from '@gruenerator/contracts';
+import { type CalendarEntry, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { calendarGroups, shownEntries } from './calendarChoice';
@@ -34,7 +34,10 @@ describe('calendarGroups', () => {
   it('lists kinds, own calendars and projects, which start unticked', () => {
     const groups = calendarGroups(input);
     expect(rows(groups)).toEqual([
-      ['Meine Kalender', ['Aufnahmen', 'Terminumfragen', 'Aufgaben', 'Termine', 'Vorstand']],
+      [
+        'Meine Kalender',
+        ['Aufnahmen', SCHEDULE_POLL_COPY.plural, 'Aufgaben', 'Termine', 'Vorstand'],
+      ],
       ['Projekte', ['Ortsverband', 'Wahlkampf']],
     ]);
     expect(groups[0]?.calendars.every((c) => c.isShown)).toBe(true);
@@ -63,7 +66,7 @@ describe('calendarGroups', () => {
       Google: 'nicht lesbar',
       Ferien: 'nicht lesbar',
       Halb: 'unvollständig',
-      Terminumfragen: null,
+      [SCHEDULE_POLL_COPY.plural]: null,
     });
   });
 

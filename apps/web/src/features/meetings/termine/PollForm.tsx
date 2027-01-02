@@ -116,7 +116,7 @@ export function PollForm({
           />
           {isTitleMissing && (
             <div id={`${id}missing`}>
-              <ErrorText>Gib der Terminumfrage einen Titel.</ErrorText>
+              <ErrorText>Gib der Umfrage einen Titel.</ErrorText>
             </div>
           )}
         </div>

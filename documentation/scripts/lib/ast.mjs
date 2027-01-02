@@ -92,10 +92,8 @@ export function stringProp(obj, name) {
       (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) &&
       p.name.text === name
     ) {
-      const init = unwrap(p.initializer);
-      if (init && (ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init))) {
-        return init.text;
-      }
+      const text = constantText(p.initializer);
+      if (text !== undefined) return text;
     }
   }
   return undefined;
@@ -122,6 +120,42 @@ export function objectEntries(obj) {
 export function literalText(node) {
   const n = unwrap(node);
   return n && (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) ? n.text : undefined;
+}
+
+/** Feature names the app references instead of typing them out. */
+const COPY_MODULES = { SCHEDULE_POLL_COPY: 'packages/contracts/src/copy/schedulePoll.ts' };
+
+/**
+ * Like `literalText`, but also reads `SCHEDULE_POLL_COPY.<key>` and templates
+ * built from it. A reference to a copy module that cannot be read fails loudly,
+ * so that an entry never drops out of a manifest.
+ */
+export function constantText(node) {
+  const n = unwrap(node);
+  if (!n) return undefined;
+  if (ts.isTemplateExpression(n)) {
+    let out = n.head.text;
+    for (const span of n.templateSpans) {
+      const value = constantText(span.expression);
+      if (value === undefined) return undefined;
+      out += value + span.literal.text;
+    }
+    return out;
+  }
+  if (ts.isPropertyAccessExpression(n) && ts.isIdentifier(n.expression)) {
+    const name = n.expression.text;
+    if (!Object.hasOwn(COPY_MODULES, name)) return undefined;
+    const decl = findDeclaration(parse(COPY_MODULES[name]), name);
+    const value = decl && literalText(objectEntries(decl).get(n.name.text));
+    return value ?? fail(COPY_MODULES[name], `${name}.${n.name.text}`, 'a string literal');
+  }
+  const text = literalText(n);
+  // Any other use of a copy module would drop the entry without a message.
+  if (text === undefined) {
+    const name = Object.keys(COPY_MODULES).find((k) => n.getText().includes(k));
+    if (name) fail(COPY_MODULES[name], n.getText(), `\`${name}.<key>\``);
+  }
+  return text;
 }
 
 /** The string elements of an array-literal node. */

@@ -201,7 +201,7 @@ jobs:
           # The typecheck job also runs the two checks that read node_modules
           # against the manifests. A manifest change has to reach them even
           # when every typecheck task is a hit.
-          if [ "$(touched '(^|/)package\.json$|^pnpm-lock\.yaml$|^pnpm-workspace\.yaml$|^\.npmrc$|^scripts/check-(override-ranges|installed-lockfile-drift)\.mjs$')" != false ]; then
+          if [ "$(touched '(^|/)package\.json$|^pnpm-lock\.yaml$|^pnpm-workspace\.yaml$|^\.npmrc$|^scripts/check-(override-ranges|installed-lockfile-drift|feature-names)\.mjs$')" != false ]; then
             TYPECHECK=true
           fi
           LINT=$(needed lint)
@@ -462,6 +462,11 @@ jobs:
       # jsdom-Suiten an einem fehlenden assistant-cloud-Export).
       - name: node_modules deckt sich mit dem Lockfile
         run: node scripts/check-installed-lockfile-drift.mjs
+
+      # A feature's display name lives in one module (docs/CLAUDE-naming.md).
+      # Here because it parses the sources with the installed TypeScript.
+      - name: Feature names only in their copy module
+        run: node scripts/check-feature-names.mjs
 
       - name: TypeScript type check
         # Not `pnpm typecheck`: the script runs one package at a time to spare

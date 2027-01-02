@@ -606,13 +606,13 @@
       {
         "key": "schedule_poll_answer",
         "label": "Antwort auf Terminumfrage",
-        "description": "Wenn jemand auf deine Terminumfrage antwortet",
+        "description": "Wenn jemand auf deine Umfrage antwortet",
         "group": "system"
       },
       {
         "key": "schedule_poll_decided",
         "label": "Termin festgelegt",
-        "description": "Wenn bei einer Terminumfrage, auf die du geantwortet hast, der Termin steht",
+        "description": "Wenn bei einer Umfrage, auf die du geantwortet hast, der Termin steht",
         "group": "system"
       },
       {

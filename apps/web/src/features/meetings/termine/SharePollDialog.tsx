@@ -1,4 +1,4 @@
-import { type SchedulePoll } from '@gruenerator/contracts';
+import { type SchedulePoll, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { addItemsToGroup } from '@gruenerator/shared/groups';
 import {
   Button,
@@ -35,7 +35,7 @@ function ProjectShare({ pollId, title }: { pollId: string; title: string }) {
     },
     onSuccess: () => setGroupId(''),
   });
-  const done = share.data ? `Die Terminumfrage liegt jetzt in „${share.data}“.` : '';
+  const done = share.data ? `Die Umfrage liegt jetzt in „${share.data}“.` : '';
   useAnnouncement(done);
   // The system project reaches everybody on the platform.
   const projects = (userGroups ?? []).filter((group) => !group.is_system);
@@ -93,7 +93,7 @@ export function SharePollDialog({
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogFrame
-        title="Terminumfrage teilen"
+        title={`${SCHEDULE_POLL_COPY.name} teilen`}
         description="Wer den Link öffnet, kann antworten. Verwalten kannst nur du."
         className="sm:max-w-[480px]"
       >

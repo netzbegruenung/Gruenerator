@@ -7,6 +7,7 @@
  * only read files (`readOnlyAgent.ts`).
  */
 
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { z } from 'zod';
 
 import { type askReadOnlyAgent } from '../readOnlyAgent.js';
@@ -86,7 +87,7 @@ const JSON_RULES = `Antworte am Ende mit genau EINEM \`\`\`json-Block und nichts
 
 const GATES = `Bekannte Sperren als Startpunkt (es kann weitere geben, also im Code nachsehen):
 - GATED_TOOLS in apps/web/src/config/adminToolsGate.tsx: nur für Instanz-Admins oder einzeln Freigeschaltete.
-- Konstanten mit Namen *_ADMIN_ONLY (Parteitage, Terminumfragen, Website-Chatbot, Domainkauf …). Steht eine auf false, ist die Funktion offen.
+- Konstanten mit Namen *_ADMIN_ONLY (Parteitage, ${SCHEDULE_POLL_COPY.plural}, Website-Chatbot, Domainkauf …). Steht eine auf false, ist die Funktion offen.
 - requireEarlyAccess und hasEarlyAccess in apps/api/services/earlyAccess/earlyAccess.ts („Next“): einzeln freigeschaltet.
 - FRIEND_ACCESS in apps/api/services/friends/friendAccess.ts: 'admins' heißt gesperrt.
 - ADMIN_ONLY_NANGO_PROVIDERS in apps/api/config/nango.ts: Konnektoren nur für Admins.
@@ -97,7 +98,7 @@ const GATES = `Bekannte Sperren als Startpunkt (es kann weitere geben, also im C
 
 Eine Funktion ist auch dann gesperrt, wenn nur das Anlegen gesperrt ist und andere das Ergebnis über einen Link sehen oder beantworten können.
 
-Benenne gesperrte Funktionen einheitlich: "Websites", "Website-Chatbot", "Domainkauf", "Meetings", "Kalender", "Terminumfragen", "KI-Schnitt", "Parteitage", "Friends", "Panda"; nur für andere einen eigenen Namen.`;
+Benenne gesperrte Funktionen einheitlich: "Websites", "Website-Chatbot", "Domainkauf", "Meetings", "Kalender", "${SCHEDULE_POLL_COPY.plural}", "KI-Schnitt", "Parteitage", "Friends", "Panda"; nur für andere einen eigenen Namen.`;
 
 const CLASSIFY_SYSTEM = `Du prüfst für das Änderungsprotokoll des Grünerators (gruenerator.eu, ein KI-Werkzeug für Mitglieder von Bündnis 90/Die Grünen und den Grünen in Österreich), welche gerade ausgerollten Pull Requests Nutzer*innen sehen können. Dein Arbeitsverzeichnis ist der Code, der auf Produktion läuft.
 

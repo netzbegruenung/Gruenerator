@@ -1,4 +1,4 @@
-import { type SchedulePollListItem } from '@gruenerator/contracts';
+import { type SchedulePollListItem, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { useAuth } from '@gruenerator/shared/hooks';
 import { formatPollDay, pollTime } from '@gruenerator/shared/utils';
@@ -39,7 +39,7 @@ export function usePolls(term: string, enabled = true) {
     enabled,
     queryFn: async () => {
       const res = await getContractsClient().schedulePolls.list();
-      if (res.status !== 200) throw new Error('Terminumfragen konnten nicht geladen werden');
+      if (res.status !== 200) throw new Error('Umfragen konnten nicht geladen werden');
       return res.body.polls;
     },
   });
@@ -83,10 +83,10 @@ export function PollList({ isSection }: { isSection?: boolean }) {
       isPending={isPending}
       refetch={refetch}
       row={(poll) => <PollRow poll={poll} />}
-      section={isSection ? 'Terminumfragen' : undefined}
-      loadingLabel="Terminumfragen werden geladen"
-      errorText="Die Terminumfragen konnten nicht geladen werden."
-      emptyText="Noch keine Terminumfragen. Schlag ein paar Termine vor und schick den Link herum."
+      section={isSection ? SCHEDULE_POLL_COPY.plural : undefined}
+      loadingLabel="Umfragen werden geladen"
+      errorText="Die Umfragen konnten nicht geladen werden."
+      emptyText="Noch keine Umfragen. Schlag ein paar Termine vor und schick den Link herum."
     />
   );
 }

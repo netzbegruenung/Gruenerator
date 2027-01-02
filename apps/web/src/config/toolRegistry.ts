@@ -17,6 +17,7 @@
  *     mirrors deep-equal the derived arrays below. After a registry edit, the
  *     typecheck/tests point at every mirror literal still carrying old values.
  */
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { type InstanceChannel } from '@gruenerator/shared/instances';
 
 import { getIcon, type ActionIconName, type IconType, type NavigationIconName } from './icons';
@@ -519,15 +520,14 @@ const TOOLS = [
   },
   {
     id: 'terminumfragen',
-    title: 'Terminumfragen',
+    title: SCHEDULE_POLL_COPY.plural,
     path: '/meetings/termine',
     icon: { navigation: 'terminumfragen' },
     search: {
       id: 'tool-terminumfragen',
       subtitle: 'Termine vorschlagen und herausfinden, wann alle können',
       keywords: [
-        'terminumfrage',
-        'grudel',
+        ...SCHEDULE_POLL_COPY.searchWords,
         'termin',
         'termine',
         'umfrage',
