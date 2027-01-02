@@ -5,8 +5,9 @@
  * Two halves: `collectExportData` reads (only own, not trashed rows, columns
  * named explicitly — never secrets such as tokens or API keys),
  * `buildExportZip` packs and is pure so the layout is testable without a
- * database. Media files are listed, not included: they can run to gigabytes
- * and are downloadable from the Mediathek one by one.
+ * database. Media files and chat attachments are listed, not included: they can
+ * run to gigabytes. Of an attachment the export carries the extracted text —
+ * that is also where text pasted into the composer lives.
  */
 import { slugifyName } from '@gruenerator/shared/utils';
 import AdmZip from 'adm-zip';
@@ -17,6 +18,7 @@ import {
   calendarFeeds,
   calendarSubscriptions,
   chatMessages,
+  chatThreadAttachments,
   chatThreads,
   documents,
   calendarEventReminders,
@@ -66,6 +68,13 @@ export interface ExportChat {
   title: string | null;
   createdAt: string | null;
   messages: { role: string; content: string | null; createdAt: string | null }[];
+  attachments: {
+    name: string;
+    mimeType: string;
+    sizeBytes: number;
+    createdAt: string | null;
+    text: string | null;
+  }[];
 }
 
 export interface ExportDocument {
@@ -127,7 +136,7 @@ function readme(data: ExportData): string {
     '',
     'Inhalt:',
     '  profil.json             Dein Profil und deine Einstellungen',
-    `  chats/                  Deine Chats mit allen Nachrichten (${data.chats.length})`,
+    `  chats/                  Deine Chats mit allen Nachrichten und dem Text deiner Anhänge (${data.chats.length})`,
     `  erinnerungen.json       Was sich ${ASSISTANT.nominative} über dich merkt (${data.memories.length})`,
     `  dokumente/              Deine hochgeladenen Dokumente als Text (${data.documents.length})`,
     `  agents.json             Deine Agents (${data.agents.length})`,
@@ -146,6 +155,7 @@ function readme(data: ExportData): string {
     'Nicht enthalten:',
     '  Bilder, Videos, Audios und Dateien selbst. Du kannst sie einzeln in der',
     '  Mediathek herunterladen. medien-liste.json zeigt, was dort liegt.',
+    '  Dateien aus Chats stehen mit Name, Typ und Größe beim jeweiligen Chat.',
     '  Inhalte im Papierkorb und Inhalte anderer Personen, auch aus Projekten.',
     '',
   ].join('\n');
@@ -263,6 +273,40 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     const list = byThread.get(m.thread_id) ?? [];
     list.push({ role: m.role, content: m.content, createdAt: toIsoOrNull(m.created_at) });
     byThread.set(m.thread_id, list);
+  }
+
+  const attachments = threadIds.length
+    ? await db
+        .select({
+          thread_id: chatThreadAttachments.thread_id,
+          name: chatThreadAttachments.name,
+          mime_type: chatThreadAttachments.mime_type,
+          size_bytes: chatThreadAttachments.size_bytes,
+          extracted_text: chatThreadAttachments.extracted_text,
+          created_at: chatThreadAttachments.created_at,
+        })
+        .from(chatThreadAttachments)
+        .where(
+          and(
+            inArray(chatThreadAttachments.thread_id, threadIds),
+            or(eq(chatThreadAttachments.user_id, userId), isNull(chatThreadAttachments.user_id))
+          )
+        )
+        .orderBy(asc(chatThreadAttachments.created_at))
+    : [];
+
+  const attachmentsByThread = new Map<string, ExportChat['attachments']>();
+  for (const a of attachments) {
+    if (!a.thread_id) continue;
+    const list = attachmentsByThread.get(a.thread_id) ?? [];
+    list.push({
+      name: a.name,
+      mimeType: a.mime_type,
+      sizeBytes: a.size_bytes,
+      createdAt: toIsoOrNull(a.created_at),
+      text: a.extracted_text,
+    });
+    attachmentsByThread.set(a.thread_id, list);
   }
 
   const docs = await db
@@ -516,6 +560,7 @@ export async function collectExportData(userId: string): Promise<ExportData> {
       title: t.title,
       createdAt: toIsoOrNull(t.created_at),
       messages: byThread.get(t.id) ?? [],
+      attachments: attachmentsByThread.get(t.id) ?? [],
     })),
     memories: memories.map((m) => ({
       kind: m.kind,
