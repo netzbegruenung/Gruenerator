@@ -49,8 +49,12 @@ export default function TermineScreen() {
   const hasMeetings = allowed.has('meetings');
   const hasPolls = allowed.has('terminumfragen');
   const actions = [
-    ...(hasPolls ? [{ ...newPoll, icon: 'calendar.badge.plus' as const }] : []),
-    ...(hasMeetings ? [{ ...upload, icon: 'square.and.arrow.up' as const }] : []),
+    ...(hasPolls
+      ? [{ ...newPoll, icon: 'calendar.badge.plus', glyph: 'calendar-outline' } as const]
+      : []),
+    ...(hasMeetings
+      ? [{ ...upload, icon: 'square.and.arrow.up', glyph: 'cloud-upload-outline' } as const]
+      : []),
   ];
 
   return (

@@ -1,3 +1,4 @@
+import { type IoniconsIconName } from '@react-native-vector-icons/ionicons';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Stack } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
@@ -16,6 +17,7 @@ import {
 } from '../../stores/tabSearchStore';
 import { MenuActionSheet } from '../chat/MenuActionSheet';
 import { Fab } from '../common/Fab';
+import { FabMenu } from '../common/FabMenu';
 
 import { ScreenScaffold } from './ScreenScaffold';
 import { SidebarMenuButton } from './SidebarMenuButton';
@@ -24,6 +26,8 @@ import { TabSearchField } from './TabSearch';
 export interface TabAction {
   label: string;
   icon: SFSymbol;
+  /** The same for Android's menu (`FabMenu`). */
+  glyph?: IoniconsIconName;
   run: () => void;
 }
 
@@ -36,6 +40,9 @@ type Props = Pick<
   /** What the plus makes: top right on iOS, the floating button on Android. */
   actions?: TabAction[];
 };
+
+/** Material's limit for a FAB menu; a longer list opens as a sheet. */
+const FAB_MENU_MAX = 6;
 
 /**
  * The page of a tab, inside its `TabStack`. iOS: the native bar with the menu button and
@@ -62,6 +69,8 @@ export function TabScreen({
   const query = useTabSearchStore((s) => (search ? (s.queries[search] ?? '') : ''));
   const [isAdding, setAdding] = useState(false);
   if (Platform.OS !== 'ios') {
+    const only = actions.length === 1 ? actions[0] : null;
+    const isMenu = actions.length > 1 && actions.length <= FAB_MENU_MAX;
     return (
       <ScreenScaffold
         title={title}
@@ -77,12 +86,24 @@ export function TabScreen({
         <EndsAboveTabBar value>
           <SafeAreaView edges={{ bottom: true }} style={{ flex: 1 }}>
             {children}
-            {actions.length > 0 && (
-              <Fab icon="add" onPress={() => setAdding(true)} accessibilityLabel="Neu" />
+            {only ? (
+              <Fab icon="add" onPress={only.run} accessibilityLabel={only.label} />
+            ) : isMenu ? (
+              <FabMenu
+                items={actions.map(({ label, glyph, run }) => ({
+                  label,
+                  icon: glyph ?? 'add',
+                  run,
+                }))}
+              />
+            ) : (
+              actions.length > 0 && (
+                <Fab icon="add" onPress={() => setAdding(true)} accessibilityLabel="Neu" />
+              )
             )}
           </SafeAreaView>
         </EndsAboveTabBar>
-        {actions.length > 0 && (
+        {actions.length > FAB_MENU_MAX && (
           <MenuActionSheet
             visible={isAdding}
             theme={theme}

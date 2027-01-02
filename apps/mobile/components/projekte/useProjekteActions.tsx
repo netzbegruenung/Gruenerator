@@ -14,11 +14,13 @@ export function useProjekteActions() {
   const newProject: TabAction = {
     label: 'Neues Projekt',
     icon: 'folder.badge.plus',
+    glyph: 'folder-outline',
     run: () => setNaming(true),
   };
   const newRecipe: TabAction = {
     label: 'Neues Rezept',
     icon: 'text.badge.plus',
+    glyph: 'document-text-outline',
     run: () => router.push('/(focused)/grueneratoren/rezept/neu'),
   };
   return {
