@@ -3,6 +3,9 @@ import { buildGroupSlug, meetingPath } from '@gruenerator/shared/utils';
 
 export { evaluationPath, meetingPath } from '@gruenerator/shared/utils';
 
+/** Said wherever calendar, recordings and Reisekosten are; the polls are past it. */
+export const TEST_PHASE = 'Testphase';
+
 /** What is new in all three, then each on its own. */
 export const RECENT_PATH = '/meetings';
 export const CALENDAR_PATH = '/meetings/kalender';

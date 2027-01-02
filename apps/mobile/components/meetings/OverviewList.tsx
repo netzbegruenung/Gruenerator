@@ -69,6 +69,7 @@ function OverviewSection<T extends { id: string }>({
   return (
     <Section
       title={title}
+      isTestPhase={title === 'Aufnahmen'}
       onShowAll={
         items && items.length > 0
           ? () => router.push({ pathname: '/(focused)/meetings', params: { tab: title } })
