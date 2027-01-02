@@ -1,7 +1,7 @@
 /**
  * ts-rest contract for admin Vorlagen (template review) endpoints.
  *
- * Covers 4 routes from apps/api/routes/auth/templates/adminTemplates.ts.
+ * Served by apps/api/routes/auth/templates/adminVorlagenContractRouter.ts.
  * All routes require authentication + is_admin check (enforced in the handler
  * via verifyAdmin; requireAuth middleware is applied at the auth router level).
  */
