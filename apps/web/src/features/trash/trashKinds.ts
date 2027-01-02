@@ -1,3 +1,4 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { type TrashItem, type TrashKind } from '@gruenerator/contracts';
 import { type IconType } from 'react-icons';
 
@@ -59,7 +60,7 @@ export const TRASH_KIND_LABELS: Record<TrashKind, string> = {
   studio_asset: 'Sticker & Hintergründe',
   video_ai_project: 'KI-Schnitt',
   meeting: 'Meeting',
-  schedule_poll: 'Terminumfrage',
+  schedule_poll: SCHEDULE_POLL_COPY.name,
   calendar_event: 'Termin',
 };
 

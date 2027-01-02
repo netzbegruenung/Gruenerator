@@ -10,6 +10,7 @@
  * ids to the registry and toolRegistry.vitest.ts asserts the entries deep-equal
  * the registry-derived catalog.
  */
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import {
   isChannelVisibleIn,
   isToolOfferedIn,
@@ -218,13 +219,12 @@ export const CATALOG: ToolCatalogEntry[] = [
   },
   {
     id: 'tool-terminumfragen',
-    title: 'Terminumfragen',
+    title: SCHEDULE_POLL_COPY.plural,
     subtitle: 'Termine vorschlagen und herausfinden, wann alle können',
     path: '/meetings/termine',
     icon: nav('terminumfragen'),
     keywords: [
-      'terminumfrage',
-      'grudel',
+      ...SCHEDULE_POLL_COPY.searchWords,
       'termin',
       'termine',
       'umfrage',

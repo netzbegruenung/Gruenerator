@@ -1,3 +1,4 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { type SchedulePoll } from '@gruenerator/contracts';
 import { ConfirmDialogProvider, useConfirm, WidgetNote } from '@gruenerator/ui';
 import { useCallback, useState } from 'react';
@@ -15,7 +16,7 @@ import { answersByRow, diffSlots, type SlotRow, toRow } from './slots';
 import { formPage } from './styles';
 import { useChangePoll, usePoll } from './usePolls';
 
-const TITLE = 'Terminumfrage bearbeiten';
+const TITLE = `${SCHEDULE_POLL_COPY.name} bearbeiten`;
 const BAR = { title: TITLE, canEdit: false, onRename: () => {} };
 /** Closing gives up what was not saved, as the link back does. */
 const saveNothing = () => Promise.resolve();
@@ -111,7 +112,7 @@ function EditPollPage() {
     <ConfirmDialogProvider>
       <PageContainer bgClassName="bg-background" className={formPage}>
         {isPending ? (
-          <WidgetNote>Terminumfrage wird geladen …</WidgetNote>
+          <WidgetNote>Umfrage wird geladen …</WidgetNote>
         ) : !poll ? (
           <WidgetNote role="alert">{messageOf(error)}</WidgetNote>
         ) : poll.manage ? (

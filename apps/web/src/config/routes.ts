@@ -1,3 +1,4 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { isChannelVisibleIn, type InstanceChannel } from '@gruenerator/shared/instances';
 import { isAllowed } from '@gruenerator/shared/products';
 import {
@@ -1161,7 +1162,7 @@ const standardRoutes: RouteConfig[] = [
   },
   {
     path: '/meetings/termine',
-    title: 'Terminumfragen',
+    title: SCHEDULE_POLL_COPY.plural,
     component: MeetingsPage,
     layoutMode: 'sidebarOnly',
   },
@@ -1173,21 +1174,21 @@ const standardRoutes: RouteConfig[] = [
   },
   {
     path: '/meetings/termine/neu',
-    title: 'Neue Terminumfrage',
+    title: SCHEDULE_POLL_COPY.newTitle,
     component: NewPollPage,
     layoutMode: 'sidebarOnly',
   },
   // The link that is sent around. The API answers 401 unless guests may answer.
   {
     path: '/termine/:token',
-    title: 'Terminumfrage',
+    title: SCHEDULE_POLL_COPY.name,
     component: PollPage,
     public: true,
     layoutMode: 'noChrome',
   },
   {
     path: '/termine/:token/bearbeiten',
-    title: 'Terminumfrage bearbeiten',
+    title: `${SCHEDULE_POLL_COPY.name} bearbeiten`,
     component: EditPollPage,
     layoutMode: 'sidebarOnly',
   },

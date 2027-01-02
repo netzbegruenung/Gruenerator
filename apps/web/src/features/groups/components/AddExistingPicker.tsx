@@ -1,5 +1,6 @@
 import { useUserLandesverbaende } from '@gruenerator/chat';
 import { useUserProfileStore } from '@gruenerator/chat/stores';
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { type GroupContentType } from '@gruenerator/contracts';
 import { selectOfficialCatalog } from '@gruenerator/shared/agents';
 import { getContractsClient } from '@gruenerator/shared/api';
@@ -42,7 +43,7 @@ const KIND: Record<Kind, { label: string; icon: IconType }> = {
   recipe: { label: 'Rezept', icon: PiNotebook as IconType },
   notebook: { label: 'Notebook', icon: ICONS.actions.notebook as IconType },
   file: { label: 'Datei', icon: PiPaperclip as IconType },
-  'schedule-poll': { label: 'Terminumfrage', icon: PiCalendarDots as IconType },
+  'schedule-poll': { label: SCHEDULE_POLL_COPY.name, icon: PiCalendarDots as IconType },
 };
 
 interface PickerItem extends AddableItem {

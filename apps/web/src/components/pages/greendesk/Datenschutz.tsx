@@ -1,3 +1,5 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
+
 import DraftPage from './DraftPage';
 
 const Datenschutz = () => (
@@ -10,7 +12,7 @@ const Datenschutz = () => (
       und Notebooks anlegst oder hochlädst. Für Antworten werden Eingaben an KI-Dienstleister
       übermittelt.
     </p>
-    <h2>Terminumfragen</h2>
+    <h2>{SCHEDULE_POLL_COPY.plural}</h2>
     <p>
       Wer mit Konto antwortet, erscheint mit dem Profilnamen; alle, die die Umfrage mit einem Konto
       öffnen, sehen, wer wann kann. Gäste geben einen Namen an, wenn die Umfrage Antworten ohne

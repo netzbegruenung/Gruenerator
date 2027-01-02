@@ -335,7 +335,7 @@ describe('the poll page', () => {
     );
 
     sent = [];
-    await user.click(await button(/Menü der Terminumfrage/));
+    await user.click(await button(/Menü der Umfrage/));
     await user.click(await screen.findByRole('menuitem', { name: 'Antworten verwalten' }));
     await user.click(await button('Antwort von Tarik entfernen'));
     const question = await screen.findByRole('alertdialog');
@@ -523,7 +523,7 @@ describe('the list', () => {
     server.use(http.get(API, () => HttpResponse.json({}, { status: 500 })));
     await mount('/meetings/termine');
     expect(await button('Nochmal versuchen')).toBeInTheDocument();
-    expect(screen.queryByText(/Noch keine Terminumfragen/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Noch keine Umfragen/)).not.toBeInTheDocument();
   });
 });
 
@@ -554,7 +554,7 @@ describe('the form', () => {
     const [extra] = screen.getAllByRole('button', { name: /entfernen$/ });
     await user.click(extra);
     await user.click(screen.getByRole('button', { name: 'Umfrage erstellen' }));
-    expect(screen.getByText('Gib der Terminumfrage einen Titel.')).toBeInTheDocument();
+    expect(screen.getByText('Gib der Umfrage einen Titel.')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Titel' })).toHaveFocus();
     expect(sent).toEqual([]);
     await user.type(screen.getByRole('textbox', { name: 'Titel' }), 'Vorstand');

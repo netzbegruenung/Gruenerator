@@ -1,3 +1,4 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { type ChatToolApproval, type ChatToolDecision } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 
@@ -49,10 +50,10 @@ const INTERNAL_TOOL_LABELS: Record<string, string> = {
   'internal/nuudel_umfrage_anlegen': 'nuudel-Umfragen anlegen',
   'internal/nuudel_umfrage_bearbeiten': 'nuudel-Umfragen ändern',
   'internal/nuudel_umfrage_loeschen': 'nuudel-Umfragen löschen',
-  'internal/terminumfrage_antworten': 'Terminumfragen beantworten',
-  'internal/terminumfrage_teilen': 'Terminumfragen in Projekte teilen',
-  'internal/terminumfrage_festlegen': 'Termine von Terminumfragen festlegen',
-  'internal/terminumfrage_loeschen': 'Terminumfragen löschen',
+  'internal/terminumfrage_antworten': `${SCHEDULE_POLL_COPY.plural} beantworten`,
+  'internal/terminumfrage_teilen': `${SCHEDULE_POLL_COPY.plural} in Projekte teilen`,
+  'internal/terminumfrage_festlegen': `Termine von ${SCHEDULE_POLL_COPY.plural} festlegen`,
+  'internal/terminumfrage_loeschen': `${SCHEDULE_POLL_COPY.plural} löschen`,
   'internal/meeting_aufgaben_uebernehmen': 'Aufgaben aus Meetings übernehmen',
   'internal/meeting_teilen': 'Meetings teilen',
   'internal/termin_anlegen': 'Termine anlegen',
