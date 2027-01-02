@@ -407,7 +407,7 @@ export function CalendarSurface({
       );
       if (!home || !api.getEventSourceById(home.id)) return;
       // Tied to its source, so the answer on its way replaces it.
-      api.addEvent(toEvent(entry, home.feed.project, home.name ?? null), home.id);
+      api.addEvent(toEvent(entry, home, home.name ?? null), home.id);
     });
   }, [change, calendars, controller]);
 

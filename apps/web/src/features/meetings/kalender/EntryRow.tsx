@@ -15,10 +15,12 @@ export const SOFT_SURFACE =
 export const SOFT_TEXT =
   'text-[color-mix(in_oklab,var(--fc-event-color)_75%,black)] dark:text-[color-mix(in_oklab,var(--fc-event-color)_35%,white)]';
 
-export const eventColor = (event: EventApi) => {
-  const id = event.source?.id;
-  return id ? `var(${colorVariable(id)}, var(--calendar-grey))` : 'var(--calendar-grey)';
-};
+/**
+ * Not by `event.source`: what we list ourselves outlives its source for a moment, when a
+ * calendar is unticked, and then `event.source.id` throws (FullCalendar 7.2).
+ */
+export const eventColor = (event: EventApi) =>
+  `var(${colorVariable(event.extendedProps.calendarId as string)}, var(--calendar-grey))`;
 
 export type ProjectOf = (entry: CalendarEntry) => string | null;
 

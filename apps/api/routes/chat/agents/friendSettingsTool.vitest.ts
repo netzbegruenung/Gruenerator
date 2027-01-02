@@ -191,6 +191,27 @@ describe('friend_einstellungen', () => {
     expect(cards).toEqual([]);
   });
 
+  it('schaltet die Hinweise ab und speichert das', async () => {
+    const { run } = setup();
+    await run({ aktion: 'aendern', aenderung: { hints: false } });
+
+    expect(pending().payload).toEqual({ friendId: 'assistenz', patch: { hints: false } });
+    await executeAction(pending());
+    expect(prefs.update).toHaveBeenCalledWith('u1', 'assistenz', { hints: false });
+  });
+
+  it('nimmt die abgeschafften Schlagzeilen-Schalter nicht mehr an', async () => {
+    const { run, cards } = setup();
+    const result = await run({
+      aktion: 'aendern',
+      aenderung: { lagebild: false, partyNews: false },
+    });
+
+    expect(String(result.note)).toContain('„lagebild“ gibt es bei Groala nicht');
+    expect(String(result.note)).toContain('„partyNews“ gibt es bei Groala nicht');
+    expect(cards).toEqual([]);
+  });
+
   it('liest die eigenen Einstellungen', async () => {
     const { run } = setup();
     const result = await run({ aktion: 'lesen' });

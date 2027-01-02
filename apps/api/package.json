@@ -17,6 +17,7 @@
     "eval:metis": "cross-env NODE_OPTIONS=--conditions=development npx tsx --env-file=.env evals/metis/runMetisResolverEval.ts",
     "eval:memory-review": "cross-env NODE_OPTIONS=--conditions=development npx tsx --env-file=.env evals/memory/runMemoryReviewEval.ts",
     "eval:friends": "cross-env NODE_OPTIONS=--conditions=development npx tsx --env-file=.env evals/friends/runFriendSilenceEval.ts",
+    "eval:friend-hints": "cross-env NODE_OPTIONS=--conditions=development npx tsx --env-file=.env evals/friends/runFriendHintEval.ts",
     "eval:site-chatbot": "cross-env NODE_OPTIONS=--conditions=development npx tsx --env-file=.env evals/site-chatbot/runSiteChatbotEval.ts",
     "eval:cortecs": "cross-env NODE_OPTIONS=--conditions=development npx tsx --env-file-if-exists=.env evals/models/probeCortecsModels.ts",
     "eval:review": "cross-env NODE_OPTIONS=--conditions=development npx tsx evals/renderReview.ts",

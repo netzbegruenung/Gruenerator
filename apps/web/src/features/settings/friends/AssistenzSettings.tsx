@@ -19,7 +19,7 @@ import {
 
 type AssistenzSettingsResponse = Extract<FriendSettingsResponse, { friendId: 'assistenz' }>;
 
-type SwitchKey = 'push' | 'email' | 'readBoards' | 'lagebild' | 'partyNews' | 'recap';
+type SwitchKey = 'push' | 'email' | 'readBoards' | 'hints' | 'recap';
 
 export default function AssistenzSettings({
   settings,
@@ -89,8 +89,7 @@ export default function AssistenzSettings({
         </>
       )}
 
-      {switchRow('lage', 'lagebild', 'Lage des Tages')}
-      {switchRow('parteinews', 'partyNews', 'Neues von den Grünen')}
+      {switchRow('hinweise', 'hints', 'Hinweise')}
       {switchRow('rueckblick', 'recap', 'Rückblick und Vorschläge')}
 
       <SettingsRow id="friends.assistenz.ton">

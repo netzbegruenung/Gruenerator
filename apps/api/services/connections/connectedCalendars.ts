@@ -1,13 +1,9 @@
-import {
-  calendarProviderSchema,
-  type CalendarProvider,
-  type CalendarResponse,
-} from '@gruenerator/contracts';
+import { calendarProviderSchema, type CalendarProvider } from '@gruenerator/contracts';
 
 import { createLogger } from '../../utils/logger.js';
 import { withTimeout } from '../../utils/withTimeout.js';
 
-import { readCalendar } from './calendar.js';
+import { readCalendar, type CalendarData } from './calendar.js';
 import { ConnectionService } from './ConnectionService.js';
 
 const log = createLogger('connections:calendars');
@@ -18,7 +14,7 @@ const CALENDAR_TIMEOUT_MS = 12_000;
 export interface ConnectedCalendar {
   provider: CalendarProvider;
   /** `null` = verbunden, aber gerade nicht lesbar. Nie als „keine Termine" lesen. */
-  data: Pick<CalendarResponse, 'events' | 'free'> | null;
+  data: CalendarData | null;
 }
 
 /**

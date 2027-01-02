@@ -14,6 +14,7 @@ const googleEvents = z.object({
       z.object({
         id: z.string(),
         summary: z.string().optional(),
+        transparency: z.string().optional(),
         start: googleTime,
         end: googleTime,
       })
@@ -50,9 +51,10 @@ const outlookEvents = z.object({
   '@odata.nextLink': z.string().optional(),
 });
 
-type CalendarData = Pick<CalendarResponse, 'events' | 'free'>;
-type Interval = CalendarData['free'][number];
-type CalendarEvent = CalendarData['events'][number];
+type Interval = CalendarResponse['free'][number];
+/** `free`: the person shows as available during the appointment. */
+export type CalendarEvent = CalendarResponse['events'][number] & { free?: boolean };
+export type CalendarData = { events: CalendarEvent[]; free: Interval[] };
 
 const iso = (value: string | number) => new Date(value).toISOString();
 const graphIso = (value: string) =>
@@ -108,7 +110,7 @@ async function googleSchedule(
         singleEvents: true,
         orderBy: 'startTime',
         maxResults: 250,
-        fields: 'nextPageToken,items(id,summary,start,end)',
+        fields: 'nextPageToken,items(id,summary,start,end,transparency)',
         ...(pageToken ? { pageToken } : {}),
       },
     });
@@ -120,6 +122,7 @@ async function googleSchedule(
         start: 'date' in event.start ? event.start.date : iso(event.start.dateTime),
         end: 'date' in event.end ? event.end.date : iso(event.end.dateTime),
         allDay: 'date' in event.start,
+        ...(event.transparency === 'transparent' && { free: true }),
       });
     }
     pageToken = parsed.nextPageToken ?? null;
@@ -160,6 +163,7 @@ async function outlookSchedule(token: string, start: string, end: string): Promi
         start: eventStart,
         end: eventEnd,
         allDay: event.isAllDay,
+        ...(event.showAs === 'free' && { free: true }),
       });
       if (event.showAs !== 'free') busy.push({ start: eventStart, end: eventEnd });
     }

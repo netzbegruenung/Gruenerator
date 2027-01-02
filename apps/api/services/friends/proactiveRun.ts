@@ -8,6 +8,10 @@
  * Gelernt aus ChatGPT dots (#6246): ein Fund muss neu, aktuell und konkret
  * nützlich sein; Schweigen ist der Normalfall.
  *
+ * Neben der einen Nachricht des Tages kann ein Lauf Hinweise schreiben, je
+ * einen zu einem Fund (Ledger `friend_hints`). Sie bleiben im Chat stehen, auch
+ * wenn das nächste Briefing das alte ersetzt.
+ *
  * Gelernt aus Rakazo und OpenMausBot (beide Apache-2.0, nur die Ideen):
  * - Ein Fehlschlag wartet 15 min · 2^(n-1), höchstens 4 h; nach
  *   `MAX_ATTEMPTS` Fehlschlägen an einem Tag schaltet sich der Friend ab
@@ -20,7 +24,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { type FriendId } from '@gruenerator/contracts';
+import { type FriendHintKind, type FriendId } from '@gruenerator/contracts';
 import { buildChatThreadSlug } from '@gruenerator/shared/utils';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
@@ -37,6 +41,7 @@ import {
   finishParams,
   MAX_ATTEMPTS,
   pauseAfterFailures,
+  REASON_MAX,
   SharedOutage,
   type FriendRunResult,
 } from './friendLedger.js';
@@ -51,7 +56,7 @@ import {
   type FriendThread,
 } from './friendThread.js';
 
-import type { FriendPost } from './friendRun.types.js';
+import type { FriendPost, FriendSilent, FriendSilentHints } from './friendRun.types.js';
 import type { PoolClient } from 'pg';
 
 const log = createLogger('friends:proactive');
@@ -76,6 +81,7 @@ async function removeUnanswered(
        AND m.created_at > COALESCE((SELECT max(u.created_at) FROM chat_messages u
                                      WHERE u.thread_id = $1 AND u.role = 'user'), '-infinity')
        AND m.tool_results->>'rated' IS NULL
+       AND m.tool_results->'hint' IS NULL
      RETURNING m.id::text AS id`,
     [threadId, keepId]
   );
@@ -86,10 +92,36 @@ async function removeUnanswered(
   );
 }
 
+type Query = (sql: string, params: unknown[]) => Promise<unknown>;
+
+/** Ein Fund, der dran war: geschrieben (`messageId`) oder verschwiegen (`reason`). */
+const recordHint = (
+  query: Query,
+  run: { userId: string; friendId: FriendId; day: string },
+  hint: { key: string; kind: FriendHintKind; reason: string | null; messageId: string | null }
+) =>
+  query(
+    `INSERT INTO friend_hints (user_id, friend_id, key, kind, day, outcome, reason, message_id, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, clock_timestamp())`,
+    [
+      run.userId,
+      run.friendId,
+      hint.key,
+      hint.kind,
+      run.day,
+      hint.messageId ? 'posted' : 'silent',
+      hint.reason?.slice(0, REASON_MAX) ?? null,
+      hint.messageId,
+    ]
+  );
+
+/** Ein Lauf, der etwas in den Chat schreibt: Briefing, Hinweise oder beides. */
+export type WritingRun = FriendPost | (FriendSilent & { hints: FriendSilentHints });
+
 /**
- * Nachricht anhängen — nur wenn seit dem Lesen niemand im Thread geschrieben
- * hat. Der Ledger wird in derselben Transaktion `posted`: stünde die Nachricht
- * ohne ihn im Thread, gälte der Lauf als gescheitert, und der nächste Versuch
+ * Nachrichten anhängen — nur wenn seit dem Lesen niemand im Thread geschrieben
+ * hat. Die Ledger entstehen in derselben Transaktion: stünde eine Nachricht
+ * ohne sie im Thread, gälte der Lauf als gescheitert, und der nächste Versuch
  * schriebe dieselben Posts ein zweites Mal (#6379).
  */
 export async function appendMessage({
@@ -97,15 +129,16 @@ export async function appendMessage({
   userId,
   friendId,
   day,
-  post,
+  outcome,
 }: {
   thread: FriendThread;
   userId: string;
   friendId: FriendId;
   day: string;
-  post: FriendPost;
-}): Promise<string | null> {
+  outcome: WritingRun;
+}): Promise<{ briefingId: string | null; hintIds: string[] } | null> {
   const { threadId } = thread;
+  const guard = outcome.outcome === 'posted' ? outcome : outcome.hints;
   // Eigener Halter: ein laufender Turn der Person (anderer Halter) gewinnt, der
   // Lauf schreibt dann nicht dazwischen.
   const lease = await acquireThreadRun(threadId, `friend:${friendId}`, randomUUID());
@@ -119,47 +152,60 @@ export async function appendMessage({
         [threadId]
       );
       const lastId = (last.rows[0] as { id: string } | undefined)?.id ?? null;
-      if (lastId !== post.expectedLast) return null;
+      if (lastId !== guard.expectedLast) return null;
       // Vor der Nachricht: ab ihr trägt der Chat private Inhalte (privateTurn.ts).
-      if (post.privateContent) {
+      if (guard.privateContent) {
         await client.query(`UPDATE chat_threads SET holds_private_content = TRUE WHERE id = $1`, [
           threadId,
         ]);
       }
-      const inserted = await client.query(
-        `INSERT INTO chat_messages (thread_id, role, content, tool_results, user_id)
-         VALUES ($1, 'assistant', $2, $3, NULL) RETURNING id`,
-        [
-          threadId,
-          post.content,
-          JSON.stringify({
-            intent: FRIEND_PROACTIVE_INTENT,
-            friendId,
-            refs: post.refs,
-            ...post.toolResults,
-          }),
-        ]
-      );
+      // `clock_timestamp`: `now()` stünde für alle Nachrichten der Transaktion
+      // gleich, und ihre Reihenfolge im Chat wäre zufällig.
+      const insert = async (content: string, toolResults: Record<string, unknown>) => {
+        const inserted = await client.query(
+          `INSERT INTO chat_messages (thread_id, role, content, tool_results, user_id, created_at)
+           VALUES ($1, 'assistant', $2, $3, NULL, clock_timestamp()) RETURNING id`,
+          [
+            threadId,
+            content,
+            JSON.stringify({ intent: FRIEND_PROACTIVE_INTENT, friendId, ...toolResults }),
+          ]
+        );
+        return (inserted.rows[0] as { id: string }).id;
+      };
+      const briefingId =
+        outcome.outcome === 'posted'
+          ? await insert(outcome.content, { refs: outcome.refs, ...outcome.toolResults })
+          : null;
       await client.query(
         `UPDATE chat_threads SET updated_at = NOW() WHERE id = $1 AND user_id = $2`,
         [threadId, userId]
       );
-      const messageId = (inserted.rows[0] as { id: string }).id;
-      if (FRIEND_RUNTIMES[friendId].rhythm === 'daily') {
-        await removeUnanswered(client, userId, threadId, messageId);
+      if (briefingId && FRIEND_RUNTIMES[friendId].rhythm === 'daily') {
+        await removeUnanswered(client, userId, threadId, briefingId);
+      }
+      const record = (hint: Parameters<typeof recordHint>[2]) =>
+        recordHint((sql, params) => client.query(sql, params), { userId, friendId, day }, hint);
+      const hintIds: string[] = [];
+      for (const { key, kind, content } of outcome.hints?.posts ?? []) {
+        const messageId = await insert(content, { refs: [], hint: { key, kind } });
+        await record({ key, kind, reason: null, messageId });
+        hintIds.push(messageId);
+      }
+      for (const silent of outcome.hints?.silent ?? []) {
+        await record({ ...silent, messageId: null });
       }
       await client.query(
         FINISH_SQL,
-        finishParams(userId, friendId, day, 'posted', post.reason, {
-          refs: post.refs,
-          seen: post.seen,
+        finishParams(userId, friendId, day, outcome.outcome, outcome.reason, {
+          refs: outcome.refs ?? [],
+          seen: outcome.seen ?? [],
           threadId,
-          messageId,
-          ...post.traits,
+          ...(outcome.outcome === 'posted' && { messageId: briefingId, ...outcome.traits }),
         })
       );
-      await post.onInsert?.(client);
-      return messageId;
+      if (outcome.outcome === 'posted') await outcome.onInsert?.(client);
+      return { briefingId, hintIds };
     });
   } finally {
     await lease.release();
@@ -211,15 +257,30 @@ export async function runFriendProactive(
       thread,
     });
     if (outcome.outcome === 'failed') return await fail(outcome.reason, outcome.shared === true);
-    if (outcome.outcome === 'silent') {
+    // Was in den Chat geht; ein stiller Tag ohne Hinweise schreibt nichts.
+    const writing: WritingRun | null =
+      outcome.outcome === 'posted'
+        ? outcome
+        : outcome.hints?.posts.length
+          ? { ...outcome, hints: outcome.hints }
+          : null;
+    if (!writing) {
+      const db = getPostgresInstance();
+      for (const silent of outcome.hints?.silent ?? []) {
+        await recordHint(
+          (sql, params) => db.query(sql, params),
+          { userId, friendId, day },
+          { ...silent, messageId: null }
+        );
+      }
       return await finish(userId, friendId, day, 'silent', outcome.reason, {
         refs: outcome.refs ?? [],
         seen: outcome.seen ?? [],
       });
     }
 
-    const messageId = await appendMessage({ thread, userId, friendId, day, post: outcome });
-    if (!messageId) {
+    const written = await appendMessage({ thread, userId, friendId, day, outcome: writing });
+    if (!written) {
       // Das Briefing soll nicht ausfallen, weil die Person gerade schreibt.
       if (daily) {
         await deferRun(userId, friendId, day);
@@ -232,32 +293,53 @@ export async function runFriendProactive(
         day,
         'silent',
         'Die Person schrieb gerade im Thread — nicht dazwischen gefunkt.',
-        { refs: outcome.refs }
+        { refs: writing.refs ?? [] }
       );
     }
 
+    const { threadId } = thread;
     const actionUrl = `/chat/${buildChatThreadSlug(thread.threadTitle, thread.slugSuffix)}`;
-    const { notice } = outcome;
-    if (notice.mail) await mailFriendMessage({ userId, ...notice.mail, actionUrl });
-    await createNotification({
-      userId,
-      type: notice.type,
-      title: notice.title,
-      body: notice.body,
-      actionUrl,
-      groupKey: `friend-${friendId}-${day}`,
-      // Über `messageId` geht die Glocke mit, wenn die Nachricht ersetzt wird.
-      metadata: { threadId: thread.threadId, friendId, day, ...(daily && { messageId }) },
-      // Nur abschalten: `push: true` überginge die Einstellung der Person.
-      ...(!notice.push && { channelOverride: { push: false } }),
-    }).catch((error: unknown) => {
-      log.warn(`friend notification failed user=${userId}: ${(error as Error).message}`);
-    });
+    const notify = async (
+      notice: { type: FriendPost['notice']['type']; title: string; body: string; push: boolean },
+      messageId: string | null
+    ) =>
+      createNotification({
+        userId,
+        type: notice.type,
+        title: notice.title,
+        body: notice.body,
+        actionUrl,
+        groupKey: `friend-${friendId}-${day}`,
+        // Über `messageId` geht die Glocke mit, wenn die Nachricht ersetzt wird.
+        metadata: {
+          threadId,
+          friendId,
+          day,
+          ...(daily && messageId && { messageId }),
+        },
+        // Nur abschalten: `push: true` überginge die Einstellung der Person.
+        ...(!notice.push && { channelOverride: { push: false } }),
+      }).catch((error: unknown) => {
+        log.warn(`friend notification failed user=${userId}: ${(error as Error).message}`);
+      });
+
+    if (writing.outcome === 'posted') {
+      const { notice } = writing;
+      if (notice.mail) await mailFriendMessage({ userId, ...notice.mail, actionUrl });
+      await notify(notice, written.briefingId);
+    } else if (writing.hints.notice) {
+      await notify({ type: 'friend_message', ...writing.hints.notice }, null);
+    }
 
     log.info(
-      `friend message posted user=${userId} friend=${friendId} refCount=${outcome.refs.length}`
+      `friend message posted user=${userId} friend=${friendId} refCount=${writing.refs?.length ?? 0} hints=${written.hintIds.length}`
     );
-    return { outcome: 'posted', reason: outcome.reason, shared: false };
+    return {
+      outcome: writing.outcome,
+      reason: writing.reason,
+      shared: false,
+      ...(writing.outcome === 'silent' && { hinted: true }),
+    };
   } catch (error) {
     log.error(`friend run failed user=${userId} friend=${friendId}: ${(error as Error).message}`);
     return await fail((error as Error).message, error instanceof SharedOutage).catch(() => null);

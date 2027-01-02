@@ -28,7 +28,7 @@ const append = (privateContent: boolean) =>
     userId: 'u1',
     friendId: 'assistenz',
     day: '2027-01-07',
-    post: {
+    outcome: {
       outcome: 'posted',
       reason: '1 Termin',
       content: 'Heute steht ein Termin an.',

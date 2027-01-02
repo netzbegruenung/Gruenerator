@@ -1,7 +1,6 @@
 /**
- * Die Prosa des Tagesbriefings: der erste Absatz nach dem Gruß, die
- * Überleitungen zu den Listen, ein Rückblick auf die eigene Arbeit und 1–2
- * Chips. Der Auftrag liegt im internen Repo (`friends/assistenz-proaktiv.md`).
+ * Die Prosa des Tagesbriefings: der eine Satz nach dem Gruß, ein Rückblick auf
+ * die eigene Arbeit (nur auf der Karte) und 1–2 Chips. Der Auftrag liegt im internen Repo (`friends/assistenz-proaktiv.md`).
  *
  * Ein Modellaufruf, kurz begrenzt. Fehlt der Auftrag, scheitert das Modell oder
  * verwirft der Validator die Antwort, gibt es `null`, und `composeBriefing`
@@ -17,23 +16,19 @@ import { berlinDay, weekdayOf } from '../../briefing/time.js';
 import { getInternalFriendPrompt } from '../../skills/internalPrompts.js';
 
 import {
+  briefingPoints,
   countWord,
   dueLabel,
-  MAX_EVENT_LINES,
-  MAX_PROJECT_LINES,
-  MAX_TASK_LINES,
+  INTRO_MAX,
   oneLine,
   recapAllowed,
 } from './composeBriefing.js';
-import { orderTasks } from './tasks.js';
 
 import type { StructuredValidation } from '../../ai/structuredParsing.js';
 import type { BriefingInputs, PersonalLines } from './types.js';
 
 const log = createLogger('briefing:personal');
 
-const INTRO_MAX = 320;
-const LEAD_MAX = 180;
 const RECAP_MAX = 360;
 const SUGGESTION_MAX = 70;
 /** Vereinzelt, nicht in jedem Satz. */
@@ -44,7 +39,7 @@ const TIMEOUT_MS = 15_000;
 const WEEKDAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 
 /** Floskeln und Bürosprache, die in keinem Satz stehen dürfen. */
-const BANNED = [
+export const BANNED = [
   /ich hoffe/i,
   /rockst/i,
   /!!/,
@@ -55,16 +50,22 @@ const BANNED = [
 ];
 
 /** Kleine Modelle melden gern, dass sie eine Aufforderung in einem Titel ignoriert haben. */
-const INJECTION_REMARK = /manipulation|prompt[- ]?injection/i;
+export const INJECTION_REMARK = /manipulation|prompt[- ]?injection/i;
 
-const EMOJI = /\p{Extended_Pictographic}/gu;
-const LINK = /\]\(|https?:|www\./i;
+export const EMOJI = /\p{Extended_Pictographic}/gu;
+export const LINK = /\]\(|https?:|www\./i;
 
 const NUMBER_WORD = 'zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf';
 const COUNT = new RegExp(
   `(?<![\\p{L}\\p{N}])(eine[n]?|ein|${NUMBER_WORD}|\\d+)\\s+(?:(?:offene|fällige|neue|weitere)[n]?\\s+)?(Aufgaben?|Karten?|To-?dos?|Termine?n?)(?![\\p{L}])`,
   'giu'
 );
+/**
+ * Ein Satzende mitten im Text. Nicht: die Punkte in „13. November“ und „z. B.“ —
+ * eine Uhrzeit vor dem Punkt („um 18:00. Dann …“) beendet den Satz aber.
+ */
+const SECOND_SENTENCE =
+  /(?:[!?…]|(?<!(?<![:.\p{N}])\p{N}{1,2})(?<!(?<!\p{L})\p{L})\.)["“”»«]*\s+["„»«]*\p{Lu}/u;
 /** „18 Uhr“, „18.30 Uhr“, „18:00“ (mit oder ohne „Uhr“). */
 const CLOCK = /\b(\d{1,2})(?:[:.](\d{2}))?\s*Uhr\b(?:\s+(\d{2})\b)?|\b(\d{1,2}):(\d{2})\b/g;
 const SPOKEN_CLOCK = new RegExp(`(?<![\\p{L}])(eins|${NUMBER_WORD})\\s+Uhr`, 'giu');
@@ -85,10 +86,6 @@ const NOTHING_ON =
 
 const outputSchema = z.object({
   intro: z.string(),
-  tasksLead: z.string().nullable().optional(),
-  eventsLead: z.string().nullable().optional(),
-  projectLead: z.string().nullable().optional(),
-  newsLead: z.string().nullable().optional(),
   recap: z.string().nullable().optional(),
   basedOn: z.string().nullable().optional(),
   suggestions: z.array(z.string()).nullable().optional(),
@@ -137,7 +134,7 @@ function groundIdea(
   );
 }
 
-function numbersIn(text: string): Set<string> {
+export function numbersIn(text: string): Set<string> {
   return new Set(text.match(/\d+/g) ?? []);
 }
 
@@ -174,7 +171,7 @@ function wrongCount(prose: string, ctx: ValidationContext): string | null {
 }
 
 /** Die erste Uhrzeit, die kein Termin hat. */
-function inventedClock(prose: string, clocks: readonly string[]): string | null {
+export function inventedClock(prose: string, clocks: readonly string[]): string | null {
   const known = new Set(clocks);
   for (const m of prose.matchAll(CLOCK)) {
     const hour = (m[1] ?? m[4])!.padStart(2, '0');
@@ -206,17 +203,7 @@ export function validatePersonalLines(
   if (intro.length < 10) return { ok: false, error: 'intro fehlt.' };
   if (intro.length > INTRO_MAX)
     return { ok: false, error: `intro zu lang (${intro.length} > ${INTRO_MAX}).` };
-
-  const leads = {
-    tasksLead: line(d.tasksLead),
-    eventsLead: line(d.eventsLead),
-    projectLead: line(d.projectLead),
-    newsLead: line(d.newsLead),
-  };
-  for (const [label, lead] of Object.entries(leads)) {
-    if (lead && lead.length > LEAD_MAX)
-      return { ok: false, error: `${label} zu lang (${lead.length} > ${LEAD_MAX}).` };
-  }
+  if (SECOND_SENTENCE.test(intro)) return { ok: false, error: 'intro ist genau ein Satz.' };
 
   let recap: string | null = null;
   let basedOn: string | null = null;
@@ -241,7 +228,7 @@ export function validatePersonalLines(
     ? cleanList(d.suggestions, 2).filter((s) => s.length <= SUGGESTION_MAX)
     : [];
 
-  const prose = [intro, ...Object.values(leads), recap, ...suggestions].filter(Boolean).join(' ');
+  const prose = [intro, recap, ...suggestions].filter(Boolean).join(' ');
   if (LINK.test(prose)) return { ok: false, error: 'Keine Links oder Adressen schreiben.' };
   if (BANNED.some((re) => re.test(prose)))
     return { ok: false, error: 'Der Text enthält eine verbotene Floskel oder Bürosprache.' };
@@ -270,20 +257,13 @@ export function validatePersonalLines(
   if (!(noneDue && ctx.calendarRead && ctx.eventsToday === 0) && NOTHING_ON.test(prose))
     return { ok: false, error: 'Sag nicht, es stehe nichts an.' };
 
-  return { ok: true, value: { intro, ...leads, recap, basedOn, suggestions } };
+  return { ok: true, value: { intro, recap, basedOn, suggestions } };
 }
 
 const TOOL_SCHEMA = {
   type: 'object',
   properties: {
-    intro: { type: 'string', description: 'Der erste Absatz nach dem Gruß' },
-    tasksLead: { type: 'string', description: 'Überleitung zu den Aufgaben, leer wenn keine' },
-    eventsLead: { type: 'string', description: 'Überleitung zu den Terminen, leer wenn keine' },
-    projectLead: {
-      type: 'string',
-      description: 'Überleitung zu Neuem aus Projekten und Ordnern, leer wenn nichts',
-    },
-    newsLead: { type: 'string', description: 'Überleitung zu den Schlagzeilen, leer wenn keine' },
+    intro: { type: 'string', description: `Genau ein Satz, höchstens ${INTRO_MAX} Zeichen` },
     recap: { type: 'string', description: 'Rückblick auf die eigene Arbeit' },
     basedOn: { type: 'string', description: 'Kurz-Id des wichtigsten Elements der eigenen Arbeit' },
     suggestions: {
@@ -306,7 +286,7 @@ function block(heading: string, lines: readonly string[]): string[] {
 export function personalPrompt(inputs: BriefingInputs, now: Date): string {
   const today = berlinDay(now);
   const { cards, events, unreadable } = inputs;
-  const tasks = orderTasks(cards ?? [], today);
+  const points = briefingPoints(inputs, today);
   const yesNo = (value: boolean) => (value ? 'ja' : 'nein');
   const lines: string[] = [
     `Heute: ${WEEKDAYS[weekdayOf(today)]}`,
@@ -331,27 +311,22 @@ export function personalPrompt(inputs: BriefingInputs, now: Date): string {
   lines.push(
     ...block(
       'Aufgaben',
-      tasks.slice(0, MAX_TASK_LINES).map((c) => {
+      points.tasks.map((c) => {
         const due = dueLabel(c.dueDate, today, inputs.locale);
         return `- ${oneLine(c.title)}${due ? ` (${due})` : ''}`;
       })
     ),
     ...block(
       'Termine',
-      (events ?? []).slice(0, MAX_EVENT_LINES).map((e) => {
+      points.events.map((e) => {
         if (e.running) return `- läuft noch: ${oneLine(e.title)}`;
-        return `- ${e.day === today ? 'heute' : 'morgen'} ${e.clock ?? 'ganztägig'}: ${oneLine(e.title)}`;
+        return `- heute ${e.clock ?? 'ganztägig'}: ${oneLine(e.title)}`;
       })
     ),
     ...block(
       'Neu in Projekten und Ordnern',
-      inputs.projectNews.slice(0, MAX_PROJECT_LINES).map((n) => `- ${oneLine(n.text)}`)
+      points.news.map((n) => `- ${oneLine(n.text)}`)
     ),
-    ...block('Schlagzeilen', [
-      ...(inputs.lagebild?.items ?? []).map((i) => `- ${oneLine(i.text)}`),
-      ...inputs.lvNews.map((n) => `- Neu im Landesverband: ${oneLine(n.title)}`),
-      ...inputs.partyNews.map((n) => `- Neu bei den Grünen: ${oneLine(n.title)}`),
-    ]),
     ...block(
       'Eigene Arbeit der letzten Tage (Kurz-Id | Art | Titel | Details)',
       inputs.recapOn
@@ -404,7 +379,7 @@ export async function generatePersonalLines(
       system: withInstructionHierarchy(brief),
       prompt,
       toolName: 'tagesbriefing_abgeben',
-      toolDescription: 'Gib Einleitung, Überleitungen, Rückblick und die Ein-Klick-Aufträge ab.',
+      toolDescription: 'Gib den einen Satz, den Rückblick und die Ein-Klick-Aufträge ab.',
       schema: TOOL_SCHEMA,
       validate: (input) => validatePersonalLines(input, context),
       temperature: 0.6,

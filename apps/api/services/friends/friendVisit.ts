@@ -31,7 +31,10 @@ export async function visitFriends(user: FriendUser, now = new Date()): Promise<
         continue;
       }
       const result = await runFriendProactive(user.id, friendId, { now });
-      if (result && result !== 'deferred' && result.outcome === 'posted') return 'posted';
+      // Auch reine Hinweise sind neue Nachrichten, die der Client nachladen soll.
+      if (result && result !== 'deferred' && (result.outcome === 'posted' || result.hinted)) {
+        return 'posted';
+      }
     }
     return status;
   } catch (error) {

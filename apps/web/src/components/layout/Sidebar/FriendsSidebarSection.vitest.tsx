@@ -60,6 +60,7 @@ describe('FriendsSidebarSection: Aktivität von Groala', () => {
           connectorId: null,
           lagebild: true,
           partyNews: true,
+          hints: true,
           recap: true,
           pausedReason: null,
         })
@@ -145,5 +146,43 @@ describe('FriendsSidebarSection: Jetzt nachsehen', () => {
     signIn(true);
     await openActivity('posted');
     expect(button()).toBeEnabled();
+  });
+});
+
+describe('FriendsSidebarSection: Lauf nur mit Hinweisen', () => {
+  afterEach(() => useAuthStore.setState({ user: null }));
+
+  it('sagt, dass Groala geschrieben hat, und führt in den Chat', async () => {
+    server.use(
+      http.get(API, () =>
+        HttpResponse.json({
+          friends: [
+            {
+              id: 'assistenz',
+              threadId: null,
+              slugSuffix: null,
+              threadTitle: null,
+              unread: false,
+              lastMessageAt: null,
+              proactive: true,
+              pausedReason: null,
+            },
+          ],
+        })
+      ),
+      http.get(`${API}/assistenz/activity`, () => HttpResponse.json({ entries: [] })),
+      http.post(`${API}/assistenz/run`, () =>
+        HttpResponse.json({ outcome: 'silent', reason: '1 Hinweis', hinted: true })
+      )
+    );
+    const { user } = renderWithProviders(
+      <FriendsSidebarSection titleClass="" collapsed={false} onNavigate={() => {}} />
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Aktivität von Groala' }));
+    await user.click(await screen.findByRole('button', { name: 'Jetzt nachsehen' }));
+
+    expect(await screen.findByText('Groala hat dir gerade geschrieben.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Chat öffnen' })).toBeInTheDocument();
   });
 });

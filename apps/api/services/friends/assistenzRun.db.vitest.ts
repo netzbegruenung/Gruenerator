@@ -77,8 +77,6 @@ vi.mock('./personalOccasions.js', async (importOriginal) => ({
   loadProjectPosts,
   loadUpcomingEvents,
 }));
-vi.mock('../briefing/lagebild.js', () => ({ getLagebild: vi.fn(async () => null) }));
-vi.mock('../briefing/partyNews.js', () => ({ getRecentPartyNews: vi.fn(async () => []) }));
 vi.mock('./friendInputs.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   loadMemoryLines: vi.fn(async () => ''),
@@ -108,13 +106,78 @@ const run = (day = DAY, force = false) =>
 const rows = async <T extends pg.QueryResultRow>(sql: string): Promise<T[]> =>
   (await pool.query<T>(sql, [USER])).rows;
 const messages = () =>
-  rows<{ id: string; role: string; intent: string | null; content: string; rated: string | null }>(
+  rows<{
+    id: string;
+    role: string;
+    intent: string | null;
+    content: string;
+    rated: string | null;
+    hint: string | null;
+  }>(
     `SELECT m.id::text AS id, m.role, m.tool_results->>'intent' AS intent, m.content,
-            m.tool_results->>'rated' AS rated
+            m.tool_results->>'rated' AS rated, m.tool_results->'hint'->>'kind' AS hint
      FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id
      WHERE t.user_id = $1 AND t.friend_id = 'assistenz' ORDER BY m.created_at`
   );
-const briefings = async () => (await messages()).filter((m) => m.intent === 'friend_proactive');
+const briefings = async () =>
+  (await messages()).filter((m) => m.intent === 'friend_proactive' && !m.hint);
+const hintMessages = async () => (await messages()).filter((m) => m.hint);
+const hintRows = () =>
+  rows<{ kind: string; outcome: string; message_id: string | null; feedback: string | null }>(
+    `SELECT kind, outcome, message_id::text AS message_id, feedback FROM friend_hints
+     WHERE user_id = $1 ORDER BY created_at`
+  );
+
+type HintCall = {
+  prompt: string;
+  validate: (raw: unknown) => { ok: boolean; value?: unknown };
+};
+/** Das Modell der Hinweise: schreibt zu jedem Fund (oder schweigt). Das Briefing bekommt feste Sätze. */
+const hintModel = (write: boolean, before: () => Promise<unknown> = async () => {}) => {
+  getInternalFriendPrompt.mockImplementation((name: string) =>
+    name === 'assistenz-hinweise' ? 'Auftrag' : null
+  );
+  aiObject.mockImplementation(async (call: HintCall) => {
+    await before();
+    const handles = [...call.prompt.matchAll(/\[(F\d)\]/g)].map((m) => m[1]);
+    const result = call.validate({
+      hints: handles.map((find) => ({
+        find,
+        write,
+        text: 'Bitte ansehen.',
+        reason: 'geprüft',
+      })),
+    });
+    return { ok: result.ok, data: result.value };
+  });
+};
+const appointment = (title: string, day: string, start: string, end: string) => ({
+  title,
+  start: `${day}T${start}:00.000Z`,
+  end: `${day}T${end}:00.000Z`,
+  allDay: false,
+  provider: 'google-calendar',
+});
+/** Überschneidung morgen und eine lange überfällige Karte: zwei Funde. */
+const twoFinds = () => {
+  loadUpcomingEvents.mockResolvedValue({
+    calendars: 1,
+    failed: 0,
+    events: [
+      appointment('Arzt', NEXT, '17:00', '18:00'),
+      appointment('Vorstand', NEXT, '17:30', '18:30'),
+    ],
+  });
+  listMyOpenCards.mockResolvedValue([
+    {
+      boardId: 'b1',
+      boardTitle: 'Ratsarbeit',
+      cardId: 'k1',
+      title: 'Geheime Klausur',
+      dueDate: '2026-12-01',
+    },
+  ]);
+};
 const notes = () =>
   rows<{ title: string; body: string; metadata: Record<string, unknown> }>(
     `SELECT title, body, metadata FROM notifications WHERE user_id = $1 ORDER BY created_at`
@@ -169,7 +232,13 @@ describe.skipIf(!url)('Groalas Tageslauf gegen Postgres', () => {
     await admin.end();
   });
   beforeEach(async () => {
-    for (const table of ['friend_runs', 'friend_prefs', 'notifications', 'chat_threads'] as const) {
+    for (const table of [
+      'friend_runs',
+      'friend_hints',
+      'friend_prefs',
+      'notifications',
+      'chat_threads',
+    ] as const) {
       await pool.query(`DELETE FROM ${table} WHERE user_id = $1`, [USER]);
     }
     await storedNotificationPrefs({});
@@ -316,7 +385,7 @@ describe.skipIf(!url)('Groalas Tageslauf gegen Postgres', () => {
         userId: USER,
         friendId: 'assistenz',
         day: NEXT,
-        post: {
+        outcome: {
           outcome: 'posted',
           reason: 'x',
           content: 'neu',
@@ -450,5 +519,138 @@ describe.skipIf(!url)('Groalas Tageslauf gegen Postgres', () => {
     await storedNotificationPrefs({});
     await run('2027-01-10');
     expect(deliverPush).toHaveBeenCalledTimes(1);
+  });
+
+  it('schreibt Briefing und Hinweise in dieser Reihenfolge', async () => {
+    twoFinds();
+    hintModel(true);
+    expect(await run()).toMatchObject({ outcome: 'posted' });
+
+    const [, briefing, first, second, ...rest] = await messages();
+    expect(rest).toEqual([]);
+    expect(briefing).toMatchObject({ intent: 'friend_proactive', hint: null });
+    expect([first!.hint, second!.hint]).toEqual(['ueberschneidung', 'karte_liegt']);
+    expect(first!.content).toContain('Vorstand');
+    expect(await hintRows()).toEqual([
+      { kind: 'ueberschneidung', outcome: 'posted', message_id: first!.id, feedback: null },
+      { kind: 'karte_liegt', outcome: 'posted', message_id: second!.id, feedback: null },
+    ]);
+    expect(await ledger()).toMatchObject({ outcome: 'posted', message_id: briefing!.id });
+    const bells = await notes();
+    expect(bells).toHaveLength(1);
+    expect(bells[0]!.body).toContain('· 2 Hinweise');
+    expect(bells[0]!.metadata.messageId).toBe(briefing!.id);
+    expect(JSON.stringify(bells)).not.toMatch(/Vorstand|Geheime Klausur/);
+    expect(
+      await rows(
+        `SELECT 1 FROM chat_threads WHERE user_id = $1 AND friend_id = 'assistenz'
+                                     AND holds_private_content`
+      )
+    ).toHaveLength(1);
+  });
+
+  it('lässt die Hinweise von gestern stehen und wiederholt keinen Fund', async () => {
+    twoFinds();
+    hintModel(true);
+    await run();
+    const old = (await briefings())[0]!;
+    const hints = (await hintMessages()).map((m) => m.id);
+
+    await run(NEXT);
+
+    expect((await briefings()).map((m) => m.id)).not.toContain(old.id);
+    expect((await hintMessages()).map((m) => m.id)).toEqual(hints);
+    expect(await hintRows()).toHaveLength(2);
+  });
+
+  it.each([
+    ['geschriebene', true],
+    ['verschwiegene', false],
+  ])(
+    'bringt beim erzwungenen Lauf %s Funde nicht noch einmal, nur das Briefing neu',
+    async (_, write) => {
+      twoFinds();
+      // Heute etwas fürs Briefing, auch nachdem die Karte schon dran war.
+      hintModel(write);
+      await run();
+      const first = (await briefings())[0]!;
+      const hints = (await hintMessages()).map((m) => m.id);
+      const verbucht = await hintRows();
+      expect(verbucht).toHaveLength(2);
+
+      expect(await run(DAY, true)).toMatchObject({ outcome: 'posted' });
+
+      const after = await briefings();
+      expect(after).toHaveLength(1);
+      expect(after[0]!.id).not.toBe(first.id);
+      expect((await hintMessages()).map((m) => m.id)).toEqual(hints);
+      expect(await hintRows()).toEqual(verbucht);
+      expect(aiObject).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('schreibt einen Hinweis auch ohne Briefing', async () => {
+    twoFinds();
+    listMyOpenCards.mockResolvedValue([]);
+    loadProjectPosts.mockResolvedValue([]);
+    hintModel(true);
+
+    expect(await run()).toMatchObject({ outcome: 'silent', reason: '1 Hinweis', hinted: true });
+
+    expect(await briefings()).toEqual([]);
+    expect(await hintMessages()).toHaveLength(1);
+    expect(await ledger()).toMatchObject({ outcome: 'silent', message_id: null });
+    expect(await notes()).toEqual([
+      {
+        title: 'Groala hat einen Hinweis für dich',
+        body: 'Terminüberschneidung',
+        metadata: { threadId: await threadId(), friendId: 'assistenz', day: DAY },
+      },
+    ]);
+    expect(
+      await rows(`SELECT 1 FROM notifications WHERE user_id = $1 AND type = 'friend_message'`)
+    ).toHaveLength(1);
+    expect(sendNotificationEmail).not.toHaveBeenCalled();
+  });
+
+  it('verbucht nichts, solange die Person schreibt, und danach jeden Hinweis einmal', async () => {
+    twoFinds();
+    await run(DAY); // legt den Chat an
+    await pool.query(`DELETE FROM friend_runs WHERE user_id = $1`, [USER]);
+    await pool.query(`DELETE FROM notifications WHERE user_id = $1`, [USER]);
+    await pool.query(
+      `DELETE FROM chat_messages WHERE tool_results->>'intent' = 'friend_proactive'`
+    );
+    hintModel(true, answer);
+
+    expect(await run()).toBe('deferred');
+    expect(await hintMessages()).toEqual([]);
+    expect(await briefings()).toEqual([]);
+    expect(await hintRows()).toEqual([]);
+    expect(await notes()).toEqual([]);
+
+    await pool.query(
+      `UPDATE friend_runs SET updated_at = NOW() - INTERVAL '11 minutes' WHERE user_id = $1`,
+      [USER]
+    );
+    hintModel(true);
+    expect(await run()).toMatchObject({ outcome: 'posted' });
+    expect((await hintMessages()).map((m) => m.hint)).toEqual(['ueberschneidung', 'karte_liegt']);
+    expect(await hintRows()).toHaveLength(2);
+  });
+
+  it('nimmt die Bewertung eines Hinweises an', async () => {
+    twoFinds();
+    hintModel(true);
+    await run();
+    const hint = (await hintMessages())[0]!;
+
+    await rate(hint.id, 'positive');
+
+    expect((await hintRows())[0]!.feedback).toBe('positive');
+    expect((await hintMessages())[0]!.rated).toBe('true');
+    await rate(hint.id, null);
+    expect((await hintRows())[0]!.feedback).toBeNull();
+    expect((await hintMessages())[0]!.rated).toBeNull();
   });
 });
