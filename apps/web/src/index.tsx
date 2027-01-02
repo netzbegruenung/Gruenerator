@@ -17,6 +17,7 @@ import { trackFocusModality } from './components/utils/focusModality';
 import { IS_GRUENERATOR } from './config/product';
 import { DesktopRenderSignal } from './features/desktop/components/DesktopRenderSignal';
 import { FrontendReadySignal } from './features/desktop/components/FrontendReadySignal';
+import { redactConfirmToken } from './features/mail-inbox/redactConfirmToken';
 import { reportKilledTab } from './lib/observability/reportKilledTab';
 import { installDesktopApiRequests } from './utils/desktopApiRequests';
 import { isDesktopApp } from './utils/platform';
@@ -76,6 +77,9 @@ if (sentryDsn) {
       }),
     ],
     tracesSampleRate: 0.1,
+    // The Mail-Eingang confirm token is in addresses, which events and their breadcrumbs carry.
+    beforeSend: redactConfirmToken,
+    beforeSendTransaction: redactConfirmToken,
     // GlitchTip ingests transactions but drops the streamed `span` envelope
     // items that are the v11 default, so tracing would silently go dark.
     traceLifecycle: 'static',
@@ -89,7 +93,7 @@ if (sentryDsn) {
         response: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] },
       },
       httpBodies: [],
-      urlQueryParams: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user', 'bestaetigen'] },
+      urlQueryParams: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] },
       genAI: { inputs: false, outputs: false },
       databaseQueryData: false,
       queues: false,

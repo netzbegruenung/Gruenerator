@@ -189,7 +189,7 @@
       window.umamiBeforeSend = function (type, payload) {
         ['url', 'referrer'].forEach(function (key) {
           if (payload[key]) {
-            payload[key] = payload[key].replace(/(bestaetigen(?:=|%3D))[^&#%]*/gi, '$1');
+            payload[key] = payload[key].replace(/(bestaetigen(?:=|%(?:25)*3D))[^&#%]*/gi, '$1');
           }
         });
         return payload;
