@@ -220,11 +220,13 @@ async function generateTabelleCode({
   args,
   priorSteps,
   threadId,
+  signal,
 }: {
   state: ChatGraphState;
   args: Record<string, unknown>;
   priorSteps: PersistedStep[];
   threadId: string | null;
+  signal?: AbortSignal | null;
 }): Promise<{ code: string } | { error: string }> {
   const auftrag = typeof args.auftrag === 'string' ? args.auftrag.trim() : '';
   if (!auftrag) return { error: 'Der Auftrag fehlt.' };
@@ -244,6 +246,7 @@ async function generateTabelleCode({
   const { pythonCode, computeFailed } = await pandasComputeNode(codegenState, {
     mode,
     ...(failed ? { previousCode: failed.code, previousError: failed.error } : {}),
+    ...(signal && { signal }),
   });
   if (computeFailed) return { error: 'Code konnte nicht erzeugt werden.' };
   if (!pythonCode) return { error: 'Diese Frage lässt sich nicht aus der Tabelle berechnen.' };
@@ -383,7 +386,13 @@ async function runTabelleOnServer({
   priorSteps: PersistedStep[];
   abortSignal: AbortSignal | null;
 }): Promise<Record<string, unknown>> {
-  const generated = await generateTabelleCode({ state, args, priorSteps, threadId });
+  const generated = await generateTabelleCode({
+    state,
+    args,
+    priorSteps,
+    threadId,
+    signal: abortSignal,
+  });
   if ('error' in generated) return generated;
   const { code } = generated;
 
@@ -439,8 +448,14 @@ export const tabelleAuswertenClientTool: LoopClientTool = {
   loopToolName: TABELLE_AUSWERTEN_TOOL,
   clientToolName: RUN_PYTHON_CLIENT_TOOL,
   runsInClient: tabelleRunsInClient,
-  async resolve({ state, args, priorSteps, threadId }) {
-    const generated = await generateTabelleCode({ state, args, priorSteps, threadId });
+  async resolve({ state, args, priorSteps, threadId, signal }) {
+    const generated = await generateTabelleCode({
+      state,
+      args,
+      priorSteps,
+      threadId,
+      signal: signal ?? null,
+    });
     return 'error' in generated ? generated : { clientArgs: { code: generated.code } };
   },
   async toToolResult({ threadId, stored, result, sse, userId }) {

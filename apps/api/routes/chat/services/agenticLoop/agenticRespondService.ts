@@ -451,7 +451,7 @@ export async function streamAgenticResponse(
         : {}),
     });
     askGate = createAskHumanGate();
-    clientToolGate = createClientToolGate(async (call) => {
+    clientToolGate = createClientToolGate(async (call, signal) => {
       const clientTool = LOOP_CLIENT_TOOLS.get(call.toolName);
       if (!clientTool) return { error: `${call.toolName} läuft nicht im Browser.` };
       if (clientTool.runsInClient && !clientTool.runsInClient(finalState)) return 'server';
@@ -460,6 +460,7 @@ export async function streamAgenticResponse(
         state: finalState,
         args: call.args,
         priorSteps: steps,
+        signal,
       });
       return 'error' in resolved
         ? resolved
@@ -898,6 +899,7 @@ export async function streamAgenticResponse(
       }
     }
   } finally {
+    clientToolGate?.close();
     if (mcpCatalog) await mcpCatalog.close();
   }
 

@@ -270,4 +270,20 @@ describe('pandasComputeNode', () => {
     expect(analyse).toContain(String.raw`"\r\n"`);
     expect(analyse).toContain('Datei erstellt: termine.ics');
   });
+
+  // #6231: ein beendeter Zug zahlte noch 77 s Codegen.
+  it('hands the turn signal to the model call and stops when it aborts', async () => {
+    const turn = new AbortController();
+    const state = makeState('{"related": true, "code": "print(1)"}');
+    await pandasComputeNode(state, { signal: turn.signal });
+    expect(requestAt(0).signal).toBe(turn.signal);
+
+    turn.abort();
+    executeProvider.mockClear();
+    expect(await pandasComputeNode(state, { signal: turn.signal })).toEqual({
+      pythonCode: null,
+      computeFailed: true,
+    });
+    expect(executeProvider).not.toHaveBeenCalled();
+  });
 });

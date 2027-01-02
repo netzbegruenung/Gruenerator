@@ -83,12 +83,18 @@ vi.mock('../../../../utils/validation/urlSecurity.js', async (importOriginal) =>
 vi.mock('./toolApprovalRepo.js', () => ({
   loadAllowlist: () => Promise.resolve(new Set<string>()),
 }));
+const { tabelleResolve } = vi.hoisted(() => ({
+  tabelleResolve: vi.fn(
+    (_ctx: { signal?: AbortSignal }): Promise<{ clientArgs: Record<string, unknown> }> =>
+      Promise.resolve({ clientArgs: { code: 'print(df["Umsatz"].sum())' } })
+  ),
+}));
 vi.mock('./clientToolRegistry.js', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   const fakeTabelle = {
     loopToolName: 'tabelle_auswerten',
     clientToolName: 'run_python',
-    resolve: () => Promise.resolve({ clientArgs: { code: 'print(df["Umsatz"].sum())' } }),
+    resolve: tabelleResolve,
     toToolResult: () => Promise.resolve({ toolResult: {} }),
   };
   return {
@@ -1040,6 +1046,32 @@ describe('streamAgenticResponse — Browser-Aufruf neben einer Freigabe (#5044)'
     expect(outcome.pendingApproval?.map((c) => c.toolCallId)).toEqual(['mcp_1']);
     expect(outcome.pendingClientTool).toBeUndefined();
     expect(outcome.heldClientTool).toEqual(HELD);
+  });
+
+  it('ein nach dem Zugende fertiger Browser-Aufruf wird abgebrochen (#6231)', async () => {
+    const { sse } = fakeSse();
+    const deps = fakeDeps({ assemble: (async () => catalog) as never });
+    deps.runAgenticLoop = (async (p: LoopEngineParams) => {
+      tabelleResolve.mockImplementationOnce(() => new Promise(() => {}));
+      void (p.tools['tabelle_auswerten'] as { execute: Exec }).execute(
+        { auftrag: 'Summe Umsatz' },
+        { toolCallId: 'tab_1' }
+      );
+      await vi.waitFor(() => expect(tabelleResolve).toHaveBeenCalled());
+      throw Object.assign(new Error('Tool phase stream idle'), { name: 'TimeoutError' });
+    }) as unknown as AgenticRespondDeps['runAgenticLoop'];
+    tabelleResolve.mockClear();
+
+    await streamAgenticResponse(
+      {
+        ...baseParams(stateWithUser(), 'x'.repeat(4000), 'Summe?'),
+        sse,
+        grantedOnce: new Map([['internal/tabelle_auswerten', 1]]),
+      },
+      deps
+    );
+
+    expect(tabelleResolve.mock.calls[0]?.[0].signal?.aborted).toBe(true);
   });
 
   it('Fortsetzung: erst der freigegebene Aufruf, dann pausiert der Zug für den Browser', async () => {
