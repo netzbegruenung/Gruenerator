@@ -473,7 +473,7 @@ Steht etwas unter „nicht_lesbar“, sag das dazu; daraus folgt nie, dass die P
             // offene Terminumfragen stehen gar nicht darin (27.12.2026).
             ...(filter.suche && selected.entries.length === 0
               ? [
-                  `Nichts gefunden heißt nicht, dass es den Termin nicht gibt: Er kann anders heißen. Lies den Zeitraum einmal ohne „suche“.${ctx.state.schedulePollsEntitled ? ' Oder es ist eine offene Umfrage (${SCHEDULE_POLL_COPY.name}) gemeint: terminumfragen_lesen.' : ''}`,
+                  `Nichts gefunden heißt nicht, dass es den Termin nicht gibt: Er kann anders heißen. Lies den Zeitraum einmal ohne „suche“.${ctx.state.schedulePollsEntitled ? ` Oder es ist eine offene Umfrage (${SCHEDULE_POLL_COPY.name}) gemeint: terminumfragen_lesen.` : ''}`,
                 ]
               : []),
             ...(external || project

@@ -573,7 +573,7 @@ export function makePollDecideTool(ctx: PersonalToolCtx): Tool {
           await decidePoll(userId, id, null);
           return changed(ctx, userId, token, locale, (now) =>
             now.status === 'open'
-              ? 'Die Umfrage ist wieder offen.'
+              ? `Die Umfrage (${SCHEDULE_POLL_COPY.name}) ist wieder offen.`
               : 'Der Termin ist nicht mehr festgelegt. Antworten geht erst wieder mit einer neuen Frist (terminumfrage_bearbeiten), die alte ist vorbei.'
           );
         }
